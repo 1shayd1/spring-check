@@ -372,6 +372,26 @@ spring.h2.console.enabled=false
 
 Keep the console for local development only, and turn it off in every profile that reaches a server. This rule checks `.properties` files; YAML can come in a later issue.
 
+
+## open-cors
+
+`@CrossOrigin` with no origin, or with `*`, lets any website call the API from a visitor's browser. Name the origins you trust instead.
+
+**Before**
+
+```java
+@CrossOrigin
+@CrossOrigin(origins = "*")
+```
+
+**After**
+
+```java
+@CrossOrigin(origins = "https://example.com")
+```
+
+This rule checks `.java` files. An annotation split over several lines is not checked yet.
+
 ## actuator-show-values
 
 The actuator `env` and `configprops` endpoints mask sensitive values by default. Setting `show-values` to `ALWAYS` prints passwords and tokens in plain text to anyone who can reach the endpoint.
@@ -427,6 +447,26 @@ spring.datasource.url=jdbc:postgresql://db.example.com:5432/app?sslmode=require
 
 Remove the setting that disables SSL (such as `ssl=false`, `useSSL=false` or `sslmode=disable`), or require SSL explicitly as above. A database on `localhost` is not flagged, because that connection never leaves the machine.
 The same check applies to `application.yml` and `application.yaml`.
+
+## private-cacheable
+
+Spring's caching works through a proxy, so `@Cacheable`, `@CachePut` and
+`@CacheEvict` on a `private` method are silently ignored: the method runs
+every time and nothing is cached.
+
+**Before**
+
+```java
+@Cacheable("users")
+private User findUser(long id) { ... }
+```
+
+**After**
+
+```java
+@Cacheable("users")
+public User findUser(long id) { ... }
+```
 
 ## swagger-in-prod
 
