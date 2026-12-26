@@ -45,6 +45,7 @@ public class Rules {
                 new AutowiredStaticRule(),
                 new SwaggerInProdRule(),
                 new OptionalPrimitiveParamRule(),
-                new HealthDetailsRule());
+                new HealthDetailsRule(),
+                new CsrfDisabledRule());
     }
 }

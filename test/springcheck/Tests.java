@@ -70,6 +70,7 @@ public class Tests {
         missingFolder();
         optionalPrimitiveParam();
         healthDetails();
+        csrfDisabled();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) {
             System.exit(1);
@@ -1272,4 +1273,18 @@ public class Tests {
         same("skips test java files", false, rule.checks("src/test/java/LoginServiceTest.java"));
         same("checks service files", true, rule.checks(file));
     }
+    private static void csrfDisabled() {
+        Rule rule = new CsrfDisabledRule();
+        String file = "src/main/java/SecurityConfig.java";
+        finds("csrf().disable()", rule, file, "http.csrf().disable();", 1);
+        finds("lambda disable", rule, file, "http.csrf(csrf -> csrf.disable());", 1);
+        finds("method reference disable", rule, file,
+                "http.csrf(AbstractHttpConfigurer::disable);", 1);
+        findsNothing("withDefaults", rule, file, "http.csrf(Customizer.withDefaults());");
+        findsNothing("comment", rule, file, "// http.csrf().disable();");
+        findsNothing("in a string", rule, file, "String s = \"http.csrf().disable()\";");
+        same("skips test java files", false, rule.checks("src/test/java/SecurityConfigTest.java"));
+        same("checks main java files", true, rule.checks(file));
+    }
+
 }
