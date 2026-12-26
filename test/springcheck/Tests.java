@@ -68,6 +68,7 @@ public class Tests {
         secretInLog();
         autowiredStatic();
         missingFolder();
+        optionalPrimitiveParam();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) {
             System.exit(1);
@@ -351,6 +352,43 @@ public class Tests {
         same("skips test java files", false, rule.checks("src/test/java/OrderServiceTest.java"));
         same("skips non-java files", false, rule.checks("README.md"));
         same("checks service files", true, rule.checks(file));
+    }
+
+    private static void optionalPrimitiveParam() {
+        Rule rule = new OptionalPrimitiveParamRule();
+        String file = "src/main/java/ItemController.java";
+        finds("optional int", rule, file,
+                "public List<Item> items(@RequestParam(required = false) int page) { return null; }", 1);
+        finds("optional boolean with name", rule, file,
+                "void run(@RequestParam(value = \"flag\", required=false) boolean flag) { }", 1);
+        finds("annotation over lines", rule, file,
+                "void run(@RequestParam(\n        required = false)\n        long id) { }", 1);
+        finds("other annotation and final", rule, file,
+                "void run(@RequestParam(required = false) @Min(0) final double score) { }", 1);
+        findsNothing("wrapper type", rule, file,
+                "public List<Item> items(@RequestParam(required = false) Integer page) { return null; }");
+        findsNothing("default value", rule, file,
+                "public List<Item> items(@RequestParam(defaultValue = \"0\") int page) { return null; }");
+        findsNothing("default value and not required", rule, file,
+                "void run(@RequestParam(required = false, defaultValue = \"0\") int page) { }");
+        findsNothing("required primitive", rule, file,
+                "void run(@RequestParam int page) { }");
+        finds("fully qualified annotation", rule, file,
+                "void run(@org.springframework.web.bind.annotation.RequestParam(required = false) char grade) { }", 1);
+        findsNothing("primitive array", rule, file,
+                "void run(@RequestParam(required = false) int[] pages) { }");
+        findsNothing("c-style array", rule, file,
+                "void run(@RequestParam(required = false) int pages[]) { }");
+        findsNothing("varargs", rule, file,
+                "void run(@RequestParam(required = false) int... pages) { }");
+        findsNothing("incomplete at end of file", rule, file,
+                "void run(@RequestParam(required = false) final");
+        findsNothing("comment", rule, file,
+                "// @RequestParam(required = false) int page");
+        findsNothing("text in a string", rule, file,
+                "String example = \"@RequestParam(required = false) int page\";");
+        same("skips test code", false, rule.checks("src/test/java/ItemControllerTest.java"));
+        same("checks controller files", true, rule.checks(file));
     }
 
     private static void systemOut() {
