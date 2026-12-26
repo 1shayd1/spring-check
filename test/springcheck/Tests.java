@@ -67,6 +67,7 @@ public class Tests {
         unlimitedUpload();
         secretInLog();
         autowiredStatic();
+        missingFolder();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) {
             System.exit(1);
@@ -1137,6 +1138,14 @@ private static void debugLogging() {
                 "@Value(\"${app.name}\")\npublic static void setName(String name) {}");
         same("checks java", true, rule.checks(file));
         same("skips test files", false, rule.checks("src/test/java/AppConfigTest.java"));
+    }
+
+    private static void missingFolder() throws IOException {
+        Path folder = Files.createTempDirectory("spring-check");
+        Path missing = folder.resolve("missing");
+        same("missing folder", "spring-check: " + missing + " does not exist", Main.validatePath(missing));
+        same("existing folder", true, Main.validatePath(folder) == null);
+        Files.delete(folder);
     }
 
     private static void autowiredStatic() {

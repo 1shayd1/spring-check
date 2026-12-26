@@ -196,6 +196,14 @@ disable=system-out,field-injection
 
 The listed rules do not run. Several `disable=` lines add up. Spaces around `=` and commas are fine, and blank lines and lines starting with `#` are ignored. A comment must be on its own line. An unknown rule name, or any line that is not `disable=...`, stops the run with a message and exit code 2, so a typo cannot quietly leave a rule on. Rule names are listed by `--list-rules`. If you give a single file instead of a folder, no `.spring-check` is read.
 
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | No problems found |
+| 1 | Problems found |
+| 2 | Bad input, such as a folder that does not exist |
+
 ## Limits
 
 Spring Check reads your code line by line, so it can miss problems or flag something that is fine. It is a helper, not a security scanner. If you find a wrong result, please open an issue.
