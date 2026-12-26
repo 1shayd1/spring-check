@@ -52,6 +52,7 @@ It is plain Java with no libraries, and it needs no API key. Your code is never 
 | `autowired-static` | `@Autowired` on a `static` field, which Spring does not inject |
 | [`swagger-in-prod`](docs/rules.md#swagger-in-prod) | `springdoc.swagger-ui.enabled=true` in `application-prod.properties`, which lets anyone list and try every endpoint |
 | [`optional-primitive-param`](docs/rules.md#optional-primitive-param) | `@RequestParam(required = false)` on a primitive type, which fails when the parameter is missing |
+| [`health-details`](docs/rules.md#health-details) | `management.endpoint.health.show-details=always`, which shows health details to everyone |
 
 A default value counts too: `${API_KEY:my-real-key}` still puts the key in your repo.
 

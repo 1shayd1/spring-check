@@ -510,3 +510,21 @@ public List<Item> items(@RequestParam(defaultValue = "0") int page) { ... }
 
 Use the wrapper type, or add a `defaultValue` so a missing parameter has a
 value to use.
+
+## health-details
+
+`management.endpoint.health.show-details=always` shows anyone who calls `/actuator/health` your database type, disk space and the state of every service you depend on.
+
+**Before**
+
+```properties
+management.endpoint.health.show-details=always
+```
+
+**After**
+
+```properties
+management.endpoint.health.show-details=when-authorized
+```
+
+Use `when-authorized` only if the endpoint is secured, or `never`. This rule checks `.properties`, `.yml` and `.yaml` settings files, and only flags `always`; `when-authorized` and `never` are not flagged.
