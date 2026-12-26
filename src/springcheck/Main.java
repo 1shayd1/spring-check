@@ -59,7 +59,14 @@ public class Main {
             return;
         }
 
-        List<Problem> problems = checkOrExit(Path.of(arguments.folder()));
+        Path root = Path.of(arguments.folder());
+        String pathError = validatePath(root);
+        if (pathError != null) {
+            System.err.println(pathError);
+            System.exit(2);
+            return;
+        }
+        List<Problem> problems = checkOrExit(root);
         // Json and SARIF keep stdout for the document alone, so the counts and the summary go to stderr.
         PrintStream summary = "text".equals(format) ? System.out : System.err;
         if ("json".equals(format)) {
@@ -77,6 +84,11 @@ public class Main {
         if (!problems.isEmpty()) {
             System.exit(1);
         }
+    }
+
+    /** The message to print when the path cannot be checked, or null when it exists. */
+    static String validatePath(Path path) {
+        return Files.exists(path) ? null : "spring-check: " + path + " does not exist";
     }
 
     /** Reads the options in any order. A bad option throws IllegalArgumentException with a message. */

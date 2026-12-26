@@ -488,6 +488,29 @@ springdoc.swagger-ui.enabled=false
 
 This rule only checks files named `application-prod.properties` or `application-production.properties`. Turning it on in `application.properties` is not flagged.
 
+## optional-primitive-param
+
+With `required = false`, a missing parameter is `null`, and `null` cannot go
+into a primitive type such as `int`. The request then fails with an error
+instead of using a default.
+
+**Before**
+
+```java
+@GetMapping("/items")
+public List<Item> items(@RequestParam(required = false) int page) { ... }
+```
+
+**After**
+
+```java
+public List<Item> items(@RequestParam(required = false) Integer page) { ... }
+public List<Item> items(@RequestParam(defaultValue = "0") int page) { ... }
+```
+
+Use the wrapper type, or add a `defaultValue` so a missing parameter has a
+value to use.
+
 ## health-details
 
 `management.endpoint.health.show-details=always` shows anyone who calls `/actuator/health` your database type, disk space and the state of every service you depend on.

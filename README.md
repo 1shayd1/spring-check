@@ -51,6 +51,7 @@ It is plain Java with no libraries, and it needs no API key. Your code is never 
 | `secret-in-log` | A password, secret or token variable passed to a log call, so the value ends up in log files |
 | `autowired-static` | `@Autowired` on a `static` field, which Spring does not inject |
 | [`swagger-in-prod`](docs/rules.md#swagger-in-prod) | `springdoc.swagger-ui.enabled=true` in `application-prod.properties`, which lets anyone list and try every endpoint |
+| [`optional-primitive-param`](docs/rules.md#optional-primitive-param) | `@RequestParam(required = false)` on a primitive type, which fails when the parameter is missing |
 | [`health-details`](docs/rules.md#health-details) | `management.endpoint.health.show-details=always`, which shows health details to everyone |
 
 A default value counts too: `${API_KEY:my-real-key}` still puts the key in your repo.
@@ -196,6 +197,14 @@ disable=system-out,field-injection
 ```
 
 The listed rules do not run. Several `disable=` lines add up. Spaces around `=` and commas are fine, and blank lines and lines starting with `#` are ignored. A comment must be on its own line. An unknown rule name, or any line that is not `disable=...`, stops the run with a message and exit code 2, so a typo cannot quietly leave a rule on. Rule names are listed by `--list-rules`. If you give a single file instead of a folder, no `.spring-check` is read.
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | No problems found |
+| 1 | Problems found |
+| 2 | Bad input, such as a folder that does not exist |
 
 ## Limits
 
