@@ -44,6 +44,8 @@ public class Rules {
                 new OpenCorsRule(),
                 new AutowiredStaticRule(),
                 new SwaggerInProdRule(),
+                new OptionalPrimitiveParamRule(),
+                new HealthDetailsRule(),
                 new CsrfDisabledRule());
     }
 }

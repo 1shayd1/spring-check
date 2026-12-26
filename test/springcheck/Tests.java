@@ -67,6 +67,9 @@ public class Tests {
         unlimitedUpload();
         secretInLog();
         autowiredStatic();
+        missingFolder();
+        optionalPrimitiveParam();
+        healthDetails();
         csrfDisabled();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) {
@@ -351,6 +354,43 @@ public class Tests {
         same("skips test java files", false, rule.checks("src/test/java/OrderServiceTest.java"));
         same("skips non-java files", false, rule.checks("README.md"));
         same("checks service files", true, rule.checks(file));
+    }
+
+    private static void optionalPrimitiveParam() {
+        Rule rule = new OptionalPrimitiveParamRule();
+        String file = "src/main/java/ItemController.java";
+        finds("optional int", rule, file,
+                "public List<Item> items(@RequestParam(required = false) int page) { return null; }", 1);
+        finds("optional boolean with name", rule, file,
+                "void run(@RequestParam(value = \"flag\", required=false) boolean flag) { }", 1);
+        finds("annotation over lines", rule, file,
+                "void run(@RequestParam(\n        required = false)\n        long id) { }", 1);
+        finds("other annotation and final", rule, file,
+                "void run(@RequestParam(required = false) @Min(0) final double score) { }", 1);
+        findsNothing("wrapper type", rule, file,
+                "public List<Item> items(@RequestParam(required = false) Integer page) { return null; }");
+        findsNothing("default value", rule, file,
+                "public List<Item> items(@RequestParam(defaultValue = \"0\") int page) { return null; }");
+        findsNothing("default value and not required", rule, file,
+                "void run(@RequestParam(required = false, defaultValue = \"0\") int page) { }");
+        findsNothing("required primitive", rule, file,
+                "void run(@RequestParam int page) { }");
+        finds("fully qualified annotation", rule, file,
+                "void run(@org.springframework.web.bind.annotation.RequestParam(required = false) char grade) { }", 1);
+        findsNothing("primitive array", rule, file,
+                "void run(@RequestParam(required = false) int[] pages) { }");
+        findsNothing("c-style array", rule, file,
+                "void run(@RequestParam(required = false) int pages[]) { }");
+        findsNothing("varargs", rule, file,
+                "void run(@RequestParam(required = false) int... pages) { }");
+        findsNothing("incomplete at end of file", rule, file,
+                "void run(@RequestParam(required = false) final");
+        findsNothing("comment", rule, file,
+                "// @RequestParam(required = false) int page");
+        findsNothing("text in a string", rule, file,
+                "String example = \"@RequestParam(required = false) int page\";");
+        same("skips test code", false, rule.checks("src/test/java/ItemControllerTest.java"));
+        same("checks controller files", true, rule.checks(file));
     }
 
     private static void systemOut() {
@@ -869,7 +909,29 @@ public class Tests {
         same("skips java", false, rule.checks("src/main/java/Application.java"));
     }
 
-private static void debugLogging() {
+    private static void healthDetails() {
+        Rule rule = new HealthDetailsRule();
+        String file = "src/main/resources/application.properties";
+        finds("health details always", rule, file,
+                "management.endpoint.health.show-details=always", 1);
+        finds("health details always in nested yaml", rule, "application.yml",
+                "management:\n  endpoint:\n    health:\n      show-details: always", 4);
+        finds("health details on one yaml line", rule, "application-prod.yaml",
+                "show-details: \"always\" # todo", 1);
+        findsNothing("health details when authorized", rule, file,
+                "management.endpoint.health.show-details=when-authorized");
+        findsNothing("health details never", rule, file,
+                "management.endpoint.health.show-details=never");
+        findsNothing("health details when authorized in yaml", rule, "application.yml",
+                "      show-details: when-authorized");
+        findsNothing("commented health details", rule, file,
+                "#management.endpoint.health.show-details=always");
+        same("checks yaml", true, rule.checks("src/main/resources/application.yaml"));
+        same("skips test settings", false, rule.checks("src/test/resources/application.properties"));
+        same("skips java", false, rule.checks("src/main/java/Application.java"));
+    }
+
+    private static void debugLogging() {
         Rule rule = new DebugLoggingRule();
         String file = "src/main/resources/application.properties";
         finds("root debug", rule, file, "logging.level.root=DEBUG", 1);
@@ -1138,6 +1200,14 @@ private static void debugLogging() {
                 "@Value(\"${app.name}\")\npublic static void setName(String name) {}");
         same("checks java", true, rule.checks(file));
         same("skips test files", false, rule.checks("src/test/java/AppConfigTest.java"));
+    }
+
+    private static void missingFolder() throws IOException {
+        Path folder = Files.createTempDirectory("spring-check");
+        Path missing = folder.resolve("missing");
+        same("missing folder", "spring-check: " + missing + " does not exist", Main.validatePath(missing));
+        same("existing folder", true, Main.validatePath(folder) == null);
+        Files.delete(folder);
     }
 
     private static void autowiredStatic() {
