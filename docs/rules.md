@@ -467,3 +467,23 @@ private User findUser(long id) { ... }
 @Cacheable("users")
 public User findUser(long id) { ... }
 ```
+
+## swagger-in-prod
+
+Swagger UI lists every endpoint and lets anyone try them. It is useful in development but should be off in a production profile.
+
+**Before**
+
+```properties
+# in application-prod.properties
+springdoc.swagger-ui.enabled=true
+```
+
+**After**
+
+```properties
+# in application-prod.properties
+springdoc.swagger-ui.enabled=false
+```
+
+This rule only checks files named `application-prod.properties` or `application-production.properties`. Turning it on in `application.properties` is not flagged.
