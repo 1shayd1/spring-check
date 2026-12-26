@@ -67,6 +67,7 @@ public class Tests {
         unlimitedUpload();
         secretInLog();
         autowiredStatic();
+        healthDetails();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) {
             System.exit(1);
@@ -868,7 +869,29 @@ public class Tests {
         same("skips java", false, rule.checks("src/main/java/Application.java"));
     }
 
-private static void debugLogging() {
+    private static void healthDetails() {
+        Rule rule = new HealthDetailsRule();
+        String file = "src/main/resources/application.properties";
+        finds("health details always", rule, file,
+                "management.endpoint.health.show-details=always", 1);
+        finds("health details always in nested yaml", rule, "application.yml",
+                "management:\n  endpoint:\n    health:\n      show-details: always", 4);
+        finds("health details on one yaml line", rule, "application-prod.yaml",
+                "show-details: \"always\" # todo", 1);
+        findsNothing("health details when authorized", rule, file,
+                "management.endpoint.health.show-details=when-authorized");
+        findsNothing("health details never", rule, file,
+                "management.endpoint.health.show-details=never");
+        findsNothing("health details when authorized in yaml", rule, "application.yml",
+                "      show-details: when-authorized");
+        findsNothing("commented health details", rule, file,
+                "#management.endpoint.health.show-details=always");
+        same("checks yaml", true, rule.checks("src/main/resources/application.yaml"));
+        same("skips test settings", false, rule.checks("src/test/resources/application.properties"));
+        same("skips java", false, rule.checks("src/main/java/Application.java"));
+    }
+
+    private static void debugLogging() {
         Rule rule = new DebugLoggingRule();
         String file = "src/main/resources/application.properties";
         finds("root debug", rule, file, "logging.level.root=DEBUG", 1);

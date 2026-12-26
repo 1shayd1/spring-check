@@ -487,3 +487,21 @@ springdoc.swagger-ui.enabled=false
 ```
 
 This rule only checks files named `application-prod.properties` or `application-production.properties`. Turning it on in `application.properties` is not flagged.
+
+## health-details
+
+`management.endpoint.health.show-details=always` shows anyone who calls `/actuator/health` your database type, disk space and the state of every service you depend on.
+
+**Before**
+
+```properties
+management.endpoint.health.show-details=always
+```
+
+**After**
+
+```properties
+management.endpoint.health.show-details=when-authorized
+```
+
+Use `when-authorized` only if the endpoint is secured, or `never`. This rule checks `.properties`, `.yml` and `.yaml` settings files, and only flags `always`; `when-authorized` and `never` are not flagged.
