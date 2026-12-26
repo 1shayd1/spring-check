@@ -487,3 +487,23 @@ springdoc.swagger-ui.enabled=false
 ```
 
 This rule only checks files named `application-prod.properties` or `application-production.properties`. Turning it on in `application.properties` is not flagged.
+
+## csrf-disabled
+
+With CSRF protection off, another site can make a logged-in user's browser
+send requests to your app. It is sometimes right for a pure token-based API
+that does not use cookies, but it should be a choice, not a copy-paste.
+
+**Before**
+
+```java
+http.csrf().disable();
+http.csrf(csrf -> csrf.disable());
+http.csrf(AbstractHttpConfigurer::disable);
+```
+
+**After**
+
+```java
+http.csrf(Customizer.withDefaults());
+```
