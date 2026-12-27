@@ -133,6 +133,10 @@ public User create(@Valid @RequestBody CreateUserRequest request) {
 
 Use a validation provider (for example, Spring Boot's validation starter) and define constraints on the request DTO.
 
+The rule skips request body types that do not require
+cascading bean validation: `String`, `byte[]`, `JsonNode`,
+`ObjectNode`, and types starting with `Map`.
+
 ## request-mapping-any-method
 
 A method-level mapping without an HTTP method restriction can route unexpected request methods to the same handler.
