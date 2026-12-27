@@ -74,6 +74,7 @@ public class Tests {
         optionalPrimitiveParam();
         healthDetails();
         csrfDisabled();
+        optionalField();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) {
             System.exit(1);
@@ -203,6 +204,18 @@ public class Tests {
         findsNothing("validated before request body", rule, file, "public User save(@Validated @RequestBody User user) {");
         findsNothing("valid on previous line", rule, file, "public User save(\n    @Valid\n    @RequestBody User user) {");
         findsNothing("commented line", rule, file, "// public User save(@RequestBody User user) {");
+        // Request body types that don't need cascading validation
+        finds("DTO without valid", rule, file, "public User create(@RequestBody UserRequest request) {", 1);
+        findsNothing("String request body", rule, file, "public String exchange(@RequestBody String query) {");
+        findsNothing("byte array request body", rule, file, "public void upload(@RequestBody byte[] data) {");
+        findsNothing("JsonNode request body", rule, file, "public void patch(@RequestBody JsonNode patch) {");
+        findsNothing("ObjectNode request body", rule, file, "public void patch(@RequestBody ObjectNode patch) {");
+        findsNothing("Map request body", rule, file, "public void raw(@RequestBody Map<String, Object> body) {");
+        // Annotation between @RequestBody and parameter type
+        findsNothing("String request body with NotNull", rule, file, "public String exchange(@RequestBody @NotNull String query) {");
+        findsNothing("fully qualified String request body", rule, file, "public String exchange(@RequestBody java.lang.String query) {");
+        findsNothing("fully qualified JsonNode request body", rule, file, "public void patch(@RequestBody com.fasterxml.jackson.databind.JsonNode patch) {");
+        findsNothing("fully qualified Map request body", rule, file, "public void raw(@RequestBody java.util.Map<String, Object> body) {");
     }
 
     private static void requestMappingAnyMethod() {
@@ -789,9 +802,16 @@ public class Tests {
         same("leading ./ is removed", "src/A.java", SarifOutput.uri("./src/A.java", base));
         same("absolute path inside the folder", "src/A.java", SarifOutput.uri(base.resolve("src/A.java").toString(), base));
         same("backslashes become slashes", "src/A.java", SarifOutput.uri("src\\A.java", base));
-        String encoded = SarifOutput.uri("my dir/a \"b\" \u00e9.java", base);
-        same("spaces, quotes and non-ASCII are percent-encoded", "my%20dir/a%20%22b%22%20%C3%A9.java", encoded);
+        // A double quote cannot be part of a Windows filename, so Path.of rejects it there
+        // before the encoding can run. Spaces, #, % and non-ASCII exercise the encoding on
+        // every platform; the quote case only runs where the filesystem allows it.
+        String encoded = SarifOutput.uri("my dir/a #b % \u00e9.java", base);
+        same("spaces, # % and non-ASCII are percent-encoded", "my%20dir/a%20%23b%20%25%20%C3%A9.java", encoded);
         same("encoded uri is a valid URI", encoded, URI.create(encoded).toString());
+        if (!System.getProperty("os.name").startsWith("Windows")) {
+            same("quotes are percent-encoded", "my%20dir/a%20%22b%22%20%C3%A9.java",
+                    SarifOutput.uri("my dir/a \"b\" \u00e9.java", base));
+        }
         same("path outside the folder keeps ..", "../other/A.java",
                 SarifOutput.uri(base.resolve("../other/A.java").toString(), base));
     }
@@ -1384,4 +1404,24 @@ public class Tests {
         same("checks main java files", true, rule.checks(file));
     }
 
+    private static void optionalField() {
+        Rule rule = new OptionalFieldRule();
+        String file = "src/main/java/User.java";
+        finds("optional field", rule, file, "private Optional<String> nickname;", 1);
+        finds("optional field with value", rule, file,
+                "private static final Optional<String> EMPTY = Optional.empty();", 1);
+        finds("optional parameter", rule, file,
+                "public void update(Optional<String> nickname) { }", 1);
+        finds("parameter among others", rule, file,
+                "void update(long id, Optional<Map<String, Integer>> tags, int n) { }", 1);
+        finds("parameter on its own line", rule, file, "void update(long id,\n        Optional<String> nickname,\n        int n) { }", 2);
+        findsNothing("optional return type", rule, file, "public Optional<User> findUser(long id) { return null; }");
+        findsNothing("plain field", rule, file, "private String nickname;");
+        findsNothing("local variable", rule, file, "Optional<User> user = repository.find(id);");
+        findsNothing("final local variable", rule, file, "final Optional<User> user = repository.find(id);");
+        findsNothing("private optional return type", rule, file, "private Optional<User> find(long id) { return null; }");
+        findsNothing("comment", rule, file, "// private Optional<String> nickname;");
+        same("skips test java files", false, rule.checks("src/test/java/UserTest.java"));
+        same("checks main java files", true, rule.checks(file));
+    }
 }
