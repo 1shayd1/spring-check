@@ -5,9 +5,14 @@ import java.util.List;
 import java.util.regex.Pattern;
 
 public class HeadersDisabledRule implements Rule {
-    private static final Pattern HEADERS_DISABLED = Pattern.compile(
-            "\\.headers\\s*\\(\\s*(?:\\)\\s*\\.\\s*disable\\s*\\(|[^)]*->[^)]*\\.\\s*disable\\s*\\()"
+        private static final Pattern HEADERS_DISABLED = Pattern.compile(
+            "\\.headers\\s*\\(\\s*(?:"
+                    + "\\)\\s*\\.\\s*disable\\s*\\("
+                    + "|(\\w+)\\s*->\\s*\\1\\s*\\.\\s*disable\\s*\\("
+                    + "|AbstractHttpConfigurer\\s*::\\s*disable\\s*\\)"
+                    + ")"
     );
+
     // Characters are matched too, so that '"' does not look like the start of a string.
     private static final Pattern TEXT = Pattern.compile("\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])+'");
     private static final Pattern COMMENT = Pattern.compile("//.*|/\\*.*?(?:\\*/|$)");
