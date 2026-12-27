@@ -4,14 +4,25 @@ All notable changes to Spring Check are listed here. The project uses [semantic 
 
 ## [Unreleased]
 
-## [0.4.1] - 2026-12-27
+### Added
+
+- `optional-field`: `Optional` used as a field or a method parameter (#144 by @rajumuke-dev).
+- `final-transactional`: `@Transactional` on a `final` method, which Spring ignores (#145 by @gautam-parmar-ai).
+- `readonly-write`: a method with `@Transactional(readOnly = true)` that seems to write (#151 by @Anas-Sd).
+- `enable-web-mvc`: `@EnableWebMvc`, which turns off the MVC settings of Spring Boot (#166 by @THEclaudi1).
 
 ### Fixed
 
 - `secret-in-log` no longer reports names, ids, types and counts of a secret, such as `secretId`, `accessTokenCookie.getName()` or `totalTokenCounter`. A line that also logs the value is still reported.
-- A very long string in a `.java` file, such as an image as text, stopped the whole check with a `StackOverflowError`.
 - The SARIF output test no longer uses a filename with a double quote on Windows, where such a path cannot be constructed, so the test suite runs there.
 - `transactional-self-call` no longer reports a call made from inside another `@Transactional` method, where it already runs in that transaction, unless the called method asks for `REQUIRES_NEW`, `NESTED` or `NOT_SUPPORTED`.
+- `missing-valid` no longer reports `String`, `byte[]`, `JsonNode`, `ObjectNode` and `Map` bodies, where `@Valid` has nothing to check (#148 by @iambalmukund).
+
+## [0.4.1] - 2026-12-27
+
+### Fixed
+
+- A very long string in a `.java` file, such as an image as text, stopped the whole check with a `StackOverflowError`.
 - `optional-primitive-param` no longer reports a primitive `boolean`, because Spring uses `false` when it is missing.
 - `object-mapper-in-method` no longer reports `@Bean` methods and constructors, which create the mapper only once.
 - `open-cors` no longer reports `allowedHeaders = "*"` next to a named origin, an origin from a property, or `@CrossOrigin` in a string. It now also reads an annotation split over several lines.
