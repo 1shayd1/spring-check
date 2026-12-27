@@ -20,6 +20,7 @@ public class Tests {
         hardcodedSecret();
         fieldInjection();
         privateTransactional();
+        finalTransactional();
         privateAsync();
         missingValid();
         requestMappingAnyMethod();
@@ -167,6 +168,18 @@ public class Tests {
         findsNothing("public method", rule, file, "@Transactional\npublic void save() {");
         findsNothing("protected method", rule, file, "@Transactional\nprotected void save() {");
         findsNothing("different annotation", rule, file, "@TransactionalEventListener\nprivate void onOrder() {");
+    }
+
+    private static void finalTransactional() {
+        Rule rule = new FinalTransactionalRule();
+        String file = "src/main/java/AccountService.java";
+        finds("final method on next line", rule, file, "@Transactional\npublic final void transfer(Account from, Account to) {", 1);
+        finds("final method on same line", rule, file, "@Transactional public final void transfer(Account from, Account to) {", 1);
+        finds("final method with options", rule, file, "@Transactional(readOnly = true)\nprotected final List<String> findAll() {", 1);
+        findsNothing("method that is not final", rule, file, "@Transactional\npublic void transfer(Account from, Account to) {");
+        findsNothing("final method without annotation", rule, file, "public final void helper() {");
+        findsNothing("final parameter", rule, file, "@Transactional\npublic void save(final Account account) {");
+        findsNothing("private final method", rule, file, "@Transactional\nprivate final void save() {");
     }
 
     private static void privateAsync() {
