@@ -645,3 +645,75 @@ This rule detects methods whose names start with `save`, `update`,
 
 The rule checks method names, not the actual database operations
 inside the method.
+
+## catch-throwable
+
+Catching `Throwable` also catches serious JVM errors such as
+`OutOfMemoryError` and `StackOverflowError`. Catch the specific exception
+you expect and can handle instead.
+
+**Before**
+
+```java
+int parseCount(String value) {
+    try {
+        return Integer.parseInt(value);
+    } catch (Throwable e) {
+        throw new IllegalArgumentException("Invalid count", e);
+    }
+}
+```
+
+**After**
+
+```java
+int parseCount(String value) {
+    try {
+        return Integer.parseInt(value);
+    } catch (NumberFormatException e) {
+        throw new IllegalArgumentException("Invalid count", e);
+    }
+}
+```
+
+## debug-logging
+
+Setting the root logger to `DEBUG` or `TRACE` increases logging verbosity
+for packages that inherit it, potentially exposing request contents or tokens.
+Use `INFO` as the root level and enable more detail only for the package you
+are debugging.
+
+**Before**
+
+```properties
+logging.level.root=DEBUG
+```
+
+**After**
+
+```properties
+logging.level.root=INFO
+```
+
+This rule checks root logging in `application*.properties` and
+`bootstrap*.properties` files, not package-specific log levels or YAML.
+
+## show-sql
+
+`spring.jpa.show-sql=true` prints SQL statements to the console, adding
+noise to application logs. Keep it disabled outside debugging.
+
+**Before**
+
+```properties
+spring.jpa.show-sql=true
+```
+
+**After**
+
+```properties
+spring.jpa.show-sql=false
+```
+
+The rule checks both `.properties` and `.yml` or `.yaml` settings, including
+profile-specific application files.
