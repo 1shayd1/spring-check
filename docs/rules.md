@@ -497,7 +497,7 @@ spring.servlet.multipart.max-file-size=10MB
 spring.servlet.multipart.max-request-size=12MB
 ```
 
-These are example limits; choose values appropriate for your workload, including other files and multipart overhead in the request limit. The rule checks the two literal `-1` settings in `application*.properties` files outside test sources, not YAML.
+These are example limits; choose values appropriate for your workload, including other files and multipart overhead in the request limit. The rule checks the two literal `-1` settings in `application*.properties`, `application*.yml` and `application*.yaml` files outside test sources, including the nested `spring.servlet.multipart` YAML form and the one-line YAML form.
 
 ## database-without-ssl
 

@@ -1108,13 +1108,30 @@ public class Tests {
     private static void unlimitedUpload() {
         Rule rule = new UnlimitedUploadRule();
         String file = "src/main/resources/application.properties";
+        String yaml = "src/main/resources/application.yml";
         finds("unlimited file size", rule, file, "spring.servlet.multipart.max-file-size=-1", 1);
         finds("unlimited request size with spaces", rule, file, "spring.servlet.multipart.max-request-size = -1", 1);
         findsNothing("file size limit", rule, file, "spring.servlet.multipart.max-file-size=10MB");
         findsNothing("request size limit", rule, file, "spring.servlet.multipart.max-request-size=20MB");
         findsNothing("commented unlimited", rule, file, "# spring.servlet.multipart.max-file-size=-1");
+        finds("nested unlimited file size in yaml", rule, yaml,
+                "spring:\n  servlet:\n    multipart:\n      max-file-size: -1", 4);
+        finds("nested unlimited request size in quoted yaml", rule, yaml,
+                "spring:\n  servlet:\n    multipart:\n      max-request-size: \"-1\" # todo", 4);
+        finds("short form in yaml", rule, "src/main/resources/application-prod.yaml",
+                "spring.servlet.multipart.max-file-size: -1", 1);
+        findsNothing("finite nested yaml file size", rule, yaml,
+                "spring:\n  servlet:\n    multipart:\n      max-file-size: 10MB");
+        findsNothing("unrelated nested max-file-size", rule, yaml,
+                "storage:\n  max-file-size: -1");
+        findsNothing("shallower storage key after multipart", rule, yaml,
+                "spring:\n  servlet:\n    multipart:\n      max-file-size: 10MB\nstorage:\n  max-file-size: -1");
+        findsNothing("commented yaml unlimited", rule, yaml,
+                "spring:\n  servlet:\n    multipart:\n#     max-file-size: -1");
         same("checks properties", true, rule.checks(file));
+        same("checks yaml", true, rule.checks("src/main/resources/application.yaml"));
         same("skips test settings", false, rule.checks("src/test/resources/application.properties"));
+        same("skips test yaml", false, rule.checks("src/test/resources/application.yml"));
     }
 
     private static void eagerCollection() {
