@@ -5,15 +5,12 @@ import java.util.List;
 import java.util.regex.Pattern;
 
 public class OpenCorsRule implements Rule {
-    // @CrossOrigin with no arguments, or with "*" as an origin:
-    // @CrossOrigin, @CrossOrigin("*"), @CrossOrigin(origins = "*"),
-    // @CrossOrigin(origins = {"https://example.com", "*"})
-    private static final Pattern ANNOTATION = Pattern.compile("@CrossOrigin\\b\\s*(\\(([^)]*)\\))?");
+    private static final Pattern ANNOTATION = Pattern.compile("@CrossOrigin\\b");
+    // Arguments that say nothing about the origin, such as allowedHeaders = "*" or methods = {GET, POST}.
+    private static final Pattern OTHER_ARGUMENT = Pattern.compile(
+            "\\b(?:allowedHeaders|exposedHeaders|methods|allowCredentials|allowPrivateNetwork|maxAge)\\s*=\\s*"
+                    + "(?:\\{[^}]*\\}|\"[^\"]*\"|[^,{\"]+)");
     private static final Pattern STAR_ORIGIN = Pattern.compile("\"\\*\"");
-    private static final Pattern ORIGINS = Pattern.compile("\\b(?:origins|originPatterns|value)\\s*=");
-    // A quoted URL names a trusted origin even without an argument name:
-    // @CrossOrigin("https://example.com")
-    private static final Pattern NAMED_ORIGIN = Pattern.compile("\"https?://[^\"]+\"");
 
     @Override
     public String name() {
@@ -34,15 +31,12 @@ public class OpenCorsRule implements Rule {
                 continue; // comment
             }
             var matcher = ANNOTATION.matcher(lines.get(i));
-            if (!matcher.find()) {
+            if (!matcher.find() || inString(lines.get(i), matcher.start())) {
                 continue;
             }
-            String arguments = matcher.group(2);
-            boolean open = arguments == null
-                    || arguments.isBlank()
-                    || STAR_ORIGIN.matcher(arguments).find()
-                    || (!ORIGINS.matcher(arguments).find()
-                                                      && !NAMED_ORIGIN.matcher(arguments).find());
+            // Without the other arguments, only the origins are left: "*", trusted ones or none.
+            String origins = OTHER_ARGUMENT.matcher(arguments(lines, i, matcher.end())).replaceAll("");
+            boolean open = origins.replace(",", "").isBlank() || STAR_ORIGIN.matcher(origins).find();
             if (open) {
                 problems.add(new Problem(file, i + 1, name(),
                         "@CrossOrigin here lets any website call this API. "
@@ -50,5 +44,38 @@ public class OpenCorsRule implements Rule {
             }
         }
         return problems;
+    }
+
+    /** The text between the parentheses after the annotation, which can cover several lines. Empty without them. */
+    private static String arguments(List<String> lines, int index, int from) {
+        String text = lines.get(index).substring(from);
+        if (!text.strip().startsWith("(")) {
+            return "";
+        }
+        StringBuilder arguments = new StringBuilder();
+        boolean inString = false;
+        int depth = 0;
+        for (int line = index; line < lines.size(); line++) {
+            text = line == index ? text : lines.get(line);
+            for (int i = 0; i < text.length(); i++) {
+                char c = text.charAt(i);
+                if (c == '"') {
+                    inString = !inString;
+                } else if (!inString && text.startsWith("//", i)) {
+                    break;
+                } else if (!inString && c == '(' && depth++ == 0) {
+                    continue; // the first parenthesis
+                } else if (!inString && c == ')' && --depth == 0) {
+                    return arguments.toString();
+                }
+                arguments.append(c);
+            }
+            arguments.append(' ');
+        }
+        return arguments.toString();
+    }
+
+    private static boolean inString(String line, int index) {
+        return line.substring(0, index).chars().filter(c -> c == '"').count() % 2 == 1;
     }
 }

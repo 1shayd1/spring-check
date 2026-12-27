@@ -10,7 +10,7 @@ public class RequestMappingAnyMethodRule implements Rule {
     private static final Pattern METHOD = Pattern.compile("\\bmethod\\s*=");
     private static final Pattern ANNOTATION = Pattern.compile("^\\s*@(?!interface\\b)[\\w.]+");
     private static final Pattern TYPE = Pattern.compile("^\\s*(?:[\\w-]+\\s+)*(?:class|@?interface|enum|record)\\s");
-    private static final Pattern STRING = Pattern.compile("\"(?:\\\\.|[^\"\\\\])*\"");
+    private static final Pattern STRING = Pattern.compile("\"(?:\\\\.|[^\"\\\\])*+\"");
 
     @Override
     public String name() {

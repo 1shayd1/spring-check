@@ -13,8 +13,9 @@ public class OptionalPrimitiveParamRule implements Rule {
     private static final Pattern DEFAULT_VALUE =
             Pattern.compile("\\bdefaultValue\\s*=");
     private static final Pattern ANNOTATION = Pattern.compile("@[\\w.]+");
+    // Not boolean: Spring uses false for a missing boolean parameter.
     private static final Pattern PRIMITIVE =
-            Pattern.compile("(int|long|short|byte|double|float|boolean|char)\\b");
+            Pattern.compile("(int|long|short|byte|double|float|char)\\b");
 
     @Override
     public String name() {

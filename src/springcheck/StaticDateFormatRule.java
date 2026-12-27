@@ -9,7 +9,7 @@ public class StaticDateFormatRule implements Rule {
             "\\bstatic\\s+(?:(?:public|private|protected|final|volatile|transient)\\s+)*"
                     + "(?:java\\.text\\.)?(?:SimpleDateFormat|DateFormat)\\s+\\w+\\s*[=;]");
     // Characters are matched too, so that '"' does not look like the start of a string.
-    private static final Pattern TEXT = Pattern.compile("\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])+'");
+    private static final Pattern TEXT = Pattern.compile("\"(?:\\\\.|[^\"\\\\])*+\"|'(?:\\\\.|[^'\\\\])++'");
     private static final Pattern COMMENT = Pattern.compile("//.*|/\\*.*?(?:\\*/|$)");
 
     @Override
