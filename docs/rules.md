@@ -550,3 +550,29 @@ http.csrf(AbstractHttpConfigurer::disable);
 ```java
 http.csrf(Customizer.withDefaults());
 ```
+
+## optional-field
+
+`Optional` is made to be returned from a method. As a field it is not
+`Serializable` and adds an extra object. As a parameter it forces every caller
+to wrap the value.
+
+**Before**
+
+```java
+private Optional<String> nickname;
+
+public void update(Optional<String> nickname) { ... }
+```
+
+**After**
+
+```java
+private String nickname;
+
+public Optional<String> getNickname() { return Optional.ofNullable(nickname); }
+public void update(String nickname) { ... }
+```
+
+Use a plain nullable field and an overloaded method. An `Optional` return type
+and an `Optional` local variable are not reported.

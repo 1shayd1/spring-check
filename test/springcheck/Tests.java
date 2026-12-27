@@ -73,6 +73,7 @@ public class Tests {
         optionalPrimitiveParam();
         healthDetails();
         csrfDisabled();
+        optionalField();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) {
             System.exit(1);
@@ -1378,4 +1379,24 @@ public class Tests {
         same("checks main java files", true, rule.checks(file));
     }
 
+    private static void optionalField() {
+        Rule rule = new OptionalFieldRule();
+        String file = "src/main/java/User.java";
+        finds("optional field", rule, file, "private Optional<String> nickname;", 1);
+        finds("optional field with value", rule, file,
+                "private static final Optional<String> EMPTY = Optional.empty();", 1);
+        finds("optional parameter", rule, file,
+                "public void update(Optional<String> nickname) { }", 1);
+        finds("parameter among others", rule, file,
+                "void update(long id, Optional<Map<String, Integer>> tags, int n) { }", 1);
+        finds("parameter on its own line", rule, file, "void update(long id,\n        Optional<String> nickname,\n        int n) { }", 2);
+        findsNothing("optional return type", rule, file, "public Optional<User> findUser(long id) { return null; }");
+        findsNothing("plain field", rule, file, "private String nickname;");
+        findsNothing("local variable", rule, file, "Optional<User> user = repository.find(id);");
+        findsNothing("final local variable", rule, file, "final Optional<User> user = repository.find(id);");
+        findsNothing("private optional return type", rule, file, "private Optional<User> find(long id) { return null; }");
+        findsNothing("comment", rule, file, "// private Optional<String> nickname;");
+        same("skips test java files", false, rule.checks("src/test/java/UserTest.java"));
+        same("checks main java files", true, rule.checks(file));
+    }
 }
