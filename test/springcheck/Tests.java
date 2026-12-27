@@ -55,6 +55,7 @@ public class Tests {
         openCors();
         objectMapperInMethod();
         openInView();
+        circularReferences();
         debugLogging();
         dataOnEntity();
         showSql();
@@ -1067,6 +1068,58 @@ public class Tests {
         same("checks yaml", true, rule.checks("src/main/resources/application.yaml"));
         same("skips test settings", false, rule.checks("src/test/resources/application.properties"));
         same("skips java", false, rule.checks("src/main/java/Application.java"));
+    }
+
+    private static void circularReferences() {
+        Rule rule = new CircularReferencesRule();
+        String file = "src/main/resources/application.properties";
+        String yaml = "src/main/resources/application-prod.yaml";
+        String key = "spring.main.allow-circular-references";
+        finds("circular references enabled", rule, file, "server.port=8080\n" + key + "=true", 2);
+        finds("circular property with spaces", rule, file, key + " = TRUE ", 1);
+        finds("circular property with colon", rule, file, key + ":true", 1);
+        finds("circular property with whitespace delimiter", rule, file, key + " true", 1);
+        findsNothing("circular property false", rule, file, key + "=false");
+        findsNothing("circular property comment", rule, file, "# " + key + "=true\n!" + key + "=true");
+        findsNothing("circular property prefix", rule, file, "other." + key + "=true");
+        findsNothing("circular property suffix", rule, file, key + "-extra=true");
+        findsNothing("circular property value text", rule, file, key + "=true # not a properties comment");
+        findsNothing("circular property continuation", rule, file, "note=example\\\n" + key + "=true");
+        finds("circular property after escaped backslash", rule, file, "note=example\\\\\n" + key + "=true", 2);
+        finds("circular property after comment", rule, file, "# comment\\\n" + key + "=true", 2);
+        finds("circular nested yaml", rule, yaml, "spring:\n  main:\n    allow-circular-references: true", 3);
+        finds("circular nested yaml comments and spaces", rule, yaml,
+                "spring : # settings\n  # comment\n  main :\n\n    allow-circular-references :  \"TRUE\" # migration", 5);
+        finds("circular dotted yaml", rule, yaml, key + ": true", 1);
+        finds("circular partly dotted yaml", rule, yaml, "spring.main:\n  allow-circular-references: 'true'", 2);
+        finds("circular dotted child yaml", rule, yaml, "spring:\n  main.allow-circular-references: true", 2);
+        finds("circular yaml after unrelated sibling", rule, yaml,
+                "spring:\n  other:\n    allow-circular-references: true\n  main:\n    allow-circular-references: true", 5);
+        findsNothing("circular yaml false", rule, yaml, "spring:\n  main:\n    allow-circular-references: false");
+        findsNothing("circular yaml value comment", rule, yaml, key + ": # true");
+        findsNothing("circular yaml glued comment", rule, yaml, key + ": true#text");
+        findsNothing("circular yaml comment", rule, yaml, "# " + key + ": true");
+        findsNothing("circular yaml nested comment", rule, yaml, "spring:\n  main:\n    # allow-circular-references: true");
+        findsNothing("circular yaml unrelated parent", rule, yaml, "other:\n  main:\n    allow-circular-references: true");
+        findsNothing("circular dotted key under unrelated parent", rule, yaml, "other:\n  " + key + ": true");
+        findsNothing("circular yaml root leaf", rule, yaml, "allow-circular-references: true");
+        findsNothing("circular yaml dedented parent", rule, yaml, "spring:\n  main:\n  allow-circular-references: true");
+        findsNothing("circular yaml no key across documents", rule, yaml,
+                "spring:\n  main:\n--- # next document\nallow-circular-references: true");
+        same("circular references in separate documents", List.of(1, 5), linesFound(rule, yaml,
+                key + ": true\n---\nspring:\n  main:\n    allow-circular-references: true"));
+        findsNothing("circular yaml literal block", rule, yaml, "description: |\n  " + key + ": true");
+        findsNothing("circular yaml folded scalar", rule, yaml, "spring:\n  main: >\n    allow-circular-references: true");
+        findsNothing("circular yaml unsupported sequence", rule, yaml, "examples:\n  - spring:\n      main:\n        allow-circular-references: true");
+        findsNothing("circular yaml quoted unrelated key", rule, yaml, "\"example\":\n  " + key + ": true");
+        finds("circular yaml after scalar block", rule, yaml, "description: |\n  " + key + ": true\n" + key + ": true", 3);
+        same("circular checks properties", true, rule.checks(file));
+        same("circular checks yaml profile", true, rule.checks(yaml));
+        same("circular checks bootstrap yml", true, rule.checks("config/bootstrap-dev.yml"));
+        same("circular skips test settings", false, rule.checks("src/test/resources/application.properties"));
+        same("circular skips test yaml", false, rule.checks("src/test/resources/application.yaml"));
+        same("circular skips unrelated yaml", false, rule.checks("config/other.yaml"));
+        same("circular skips Java", false, rule.checks("src/main/java/Application.java"));
     }
 
     private static void healthDetails() {
