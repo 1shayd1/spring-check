@@ -615,3 +615,33 @@ log.info("Access token: {}", request.getAccessToken());
 ```java
 log.info("Access token received for client {}", clientId);
 ```
+
+## readonly-write
+
+A read-only transaction may prevent Hibernate from flushing
+changes to the database.
+
+**Before**
+
+```java
+@Transactional(readOnly = true)
+public void saveOrder(Order order) {
+    repository.save(order);
+}
+```
+
+**After**
+
+```java
+@Transactional
+public void saveOrder(Order order) {
+    repository.save(order);
+}
+```
+
+This rule detects methods whose names start with `save`, `update`,
+`delete`, `create`, `insert` or `remove` when annotated with
+`@Transactional(readOnly = true)`.
+
+The rule checks method names, not the actual database operations
+inside the method.
