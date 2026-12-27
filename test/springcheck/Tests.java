@@ -344,8 +344,18 @@ public class Tests {
         finds("call with arguments on the next line", rule, file, "public void run(Row row) {\n    saveOne(\n        row);\n}\n" + saveOne, 2);
         finds("this on one line, name on the next", rule, file, "public void run(Row row) {\n    this\n        .saveOne(row);\n}\n" + saveOne, 3);
         finds("this. then the name on the next line", rule, file, "public void run(Row row) {\n    this.\n        saveOne(row);\n}\n" + saveOne, 3);
-        finds("call inside another @Transactional method", rule, file, "@Transactional\npublic void importAll(List<Row> rows) {\n    saveOne(rows.get(0));\n}\n" + saveOne, 3);
-        finds("recursive call", rule, file, "@Transactional\npublic void saveOne(Row row) {\n    if (row.isBad()) saveOne(row.fixed());\n}", 3);
+        // Inside another @Transactional method the call already runs in that transaction.
+        findsNothing("call inside another @Transactional method", rule, file, "@Transactional\npublic void importAll(List<Row> rows) {\n    saveOne(rows.get(0));\n}\n" + saveOne);
+        findsNothing("call in a lambda inside a @Transactional method", rule, file, "@Transactional\npublic void importAll(List<Row> rows) {\n    rows.forEach(row -> saveOne(row));\n}\n" + saveOne);
+        findsNothing("recursive call", rule, file, "@Transactional\npublic void saveOne(Row row) {\n    if (row.isBad()) saveOne(row.fixed());\n}");
+        // Propagation the caller's transaction cannot provide is still reported.
+        finds("REQUIRES_NEW inside a @Transactional method", rule, file, "@Transactional\npublic void importAll(Row row) {\n    saveOne(row);\n}\n@Transactional(propagation = Propagation.REQUIRES_NEW)\npublic void saveOne(Row row) {\n}", 3);
+        finds("NESTED inside a @Transactional method", rule, file, "@Transactional\npublic void importAll(Row row) {\n    saveOne(row);\n}\n@Transactional(propagation = Propagation.NESTED)\npublic void saveOne(Row row) {\n}", 3);
+        finds("NOT_SUPPORTED inside a @Transactional method", rule, file, "@Transactional\npublic void importAll(Row row) {\n    saveOne(row);\n}\n@Transactional(propagation = Propagation.NOT_SUPPORTED)\npublic void saveOne(Row row) {\n}", 3);
+        findsNothing("REQUIRED inside a @Transactional method", rule, file, "@Transactional\npublic void importAll(Row row) {\n    saveOne(row);\n}\n@Transactional(propagation = Propagation.REQUIRED)\npublic void saveOne(Row row) {\n}");
+        finds("call after the @Transactional method ends", rule, file, "@Transactional\npublic void importAll(Row row) {\n}\npublic void run(Row row) {\n    saveOne(row);\n}\n" + saveOne, 5);
+        findsNothing("class-level @Transactional covers a public caller", rule, file, "@Transactional\npublic class OrderService {\n    public void importAll(Row row) {\n        saveOne(row);\n    }\n    @Transactional\n    public void saveOne(Row row) {\n    }\n}");
+        finds("class-level @Transactional does not cover a private caller", rule, file, "@Transactional\npublic class OrderService {\n    private void importAll(Row row) {\n        saveOne(row);\n    }\n    @Transactional\n    public void saveOne(Row row) {\n    }\n}", 4);
         finds("call after a char literal with a quote", rule, file, "public void run(Row row) {\n    char q = '\"';\n    saveOne(row);\n}\n" + saveOne, 3);
         same("two calls", List.of(2, 4), linesFound(rule, file, "public void run(Row row) {\n    saveOne(row);\n    other();\n    saveOne(row);\n}\n" + saveOne));
 

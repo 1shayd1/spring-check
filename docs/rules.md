@@ -306,7 +306,7 @@ Pass values as parameters (`?` or `:name`), and the driver keeps them apart from
 
 ## transactional-self-call
 
-Spring adds transactions through a proxy around the bean. A call from inside the same class goes straight to the method, so the proxy never sees it and no transaction starts.
+Spring adds transactions through a proxy around the bean. A call from inside the same class goes straight to the method, so the proxy never sees it and no transaction starts. A call from inside another `@Transactional` method is not reported, because it already runs in that method's transaction (a class-level `@Transactional` counts for public methods), unless the called method asks for `REQUIRES_NEW`, `NESTED` or `NOT_SUPPORTED`, which the caller's transaction cannot provide.
 
 **Before**
 
