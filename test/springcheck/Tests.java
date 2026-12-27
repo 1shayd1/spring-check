@@ -73,6 +73,7 @@ public class Tests {
         optionalPrimitiveParam();
         healthDetails();
         csrfDisabled();
+        readOnlyWrite();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) {
             System.exit(1);
@@ -1370,5 +1371,55 @@ public class Tests {
         same("skips test java files", false, rule.checks("src/test/java/SecurityConfigTest.java"));
         same("checks main java files", true, rule.checks(file));
     }
+
+    private static void readOnlyWrite() {
+    Rule rule = new ReadOnlyWriteRule();
+    String file = "src/main/java/OrderService.java";
+
+    finds("read-only save", rule, file,
+            "@Transactional(readOnly = true)\npublic void saveOrder() {}", 1);
+
+    finds("read-only update", rule, file,
+            "@Transactional(readOnly = true)\npublic void updateOrder() {}", 1);
+
+    finds("read-only delete", rule, file,
+            "@Transactional(readOnly = true)\npublic void deleteOrder() {}", 1);
+
+    finds("read-only create", rule, file,
+            "@Transactional(readOnly = true)\npublic void createOrder() {}", 1);
+
+    finds("read-only insert", rule, file,
+            "@Transactional(readOnly = true)\npublic void insertOrder() {}", 1);
+
+    finds("read-only remove", rule, file,
+            "@Transactional(readOnly = true)\npublic void removeOrder() {}", 1);
+
+    finds("same line annotation", rule, file,
+            "@Transactional(readOnly=true) public void saveOrder() {}", 1);
+
+    finds("additional annotation arguments", rule, file,
+            "@Transactional(timeout = 10, readOnly = true)\npublic void saveOrder() {}", 1);
+
+    finds("additional annotation", rule, file,
+            "@Transactional(readOnly = true)\n@Override\npublic void saveOrder() {}", 1);
+
+    findsNothing("read-only find", rule, file,
+            "@Transactional(readOnly = true)\npublic Order findOrder() {}");
+
+    findsNothing("normal transaction", rule, file,
+            "@Transactional\npublic void saveOrder() {}");
+
+    findsNothing("read-only false", rule, file,
+            "@Transactional(readOnly = false)\npublic void saveOrder() {}");
+
+    findsNothing("without annotation", rule, file,
+            "public void saveOrder() {}");
+
+    findsNothing("write word not at beginning", rule, file,
+            "@Transactional(readOnly = true)\npublic void findAndSave() {}");
+
+    findsNothing("commented annotation", rule, file,
+            "// @Transactional(readOnly = true)\npublic void saveOrder() {}");
+}
 
 }

@@ -46,6 +46,7 @@ public class Rules {
                 new SwaggerInProdRule(),
                 new OptionalPrimitiveParamRule(),
                 new HealthDetailsRule(),
-                new CsrfDisabledRule());
+                new CsrfDisabledRule(),
+                new ReadOnlyWriteRule());
     }
 }
