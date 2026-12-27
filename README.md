@@ -54,6 +54,7 @@ It is plain Java with no libraries, and it needs no API key. Your code is never 
 | [`optional-primitive-param`](docs/rules.md#optional-primitive-param) | `@RequestParam(required = false)` on a primitive type, which fails when the parameter is missing |
 | [`health-details`](docs/rules.md#health-details) | `management.endpoint.health.show-details=always`, which shows health details to everyone |
 | [`csrf-disabled`](docs/rules.md#csrf-disabled) | CSRF protection turned off with `csrf().disable()`, so another site can make a logged-in user's browser send requests |
+| [`final-transactional`](docs/rules.md#final-transactional) | `@Transactional` on a `final` method, which Spring ignores |
 
 A default value counts too: `${API_KEY:my-real-key}` still puts the key in your repo.
 

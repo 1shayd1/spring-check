@@ -372,7 +372,6 @@ spring.h2.console.enabled=false
 
 Keep the console for local development only, and turn it off in every profile that reaches a server. This rule checks `.properties` files; YAML can come in a later issue.
 
-
 ## open-cors
 
 `@CrossOrigin` with no origin, or with `*`, lets any website call the API from a visitor's browser. Name the origins you trust instead.
@@ -549,4 +548,22 @@ http.csrf(AbstractHttpConfigurer::disable);
 
 ```java
 http.csrf(Customizer.withDefaults());
+```
+
+## final-transactional
+
+Spring's transaction proxy (CGLIB) cannot override a `final` method, so `@Transactional` on it is ignored and the method runs without a transaction.
+
+**Before**
+
+```java
+@Transactional
+public final void transfer(Account from, Account to) { ... }
+```
+
+**After**
+
+```java
+@Transactional
+public void transfer(Account from, Account to) { ... }
 ```
