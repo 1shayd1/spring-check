@@ -1350,6 +1350,14 @@ public class Tests {
         finds("secret variable", rule, file, "log.warn(\"key {}\", secretKey);", 1);
         finds("getter", rule, file, "LOG.error(\"bad login {}\", user.getPassword());", 1);
         findsNothing("no secret argument", rule, file, "log.info(\"Login for {}\", user);");
+        findsNothing("secret id", rule, file, "log.trace(\"Executing deleteSecret [{}]\", secretId);");
+        findsNothing("name of a token cookie", rule, file,
+                "log.debug(\"created cookie '{}'\", accessTokenCookie.getName());");
+        findsNothing("token counter", rule, file,
+                "log.info(\"Total tokens spent: {}\", totalTokenCounter.get());");
+        finds("plain token", rule, file, "log.info(\"token {}\", token);", 1);
+        finds("token getter", rule, file, "log.info(\"Access token: {}\", request.getAccessToken());", 1);
+        finds("name and value", rule, file, "log.debug(\"{}={}\", token.getName(), token.getValue());", 1);
         findsNothing("word only in the message", rule, file,
                 "log.warn(\"Password reset requested for {}\", user);");
         findsNothing("comment", rule, file, "// log.info(\"password {}\", password);");

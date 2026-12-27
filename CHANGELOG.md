@@ -6,6 +6,7 @@ All notable changes to Spring Check are listed here. The project uses [semantic 
 
 ### Fixed
 
+- `secret-in-log` no longer reports names, ids, types and counts of a secret, such as `secretId`, `accessTokenCookie.getName()` or `totalTokenCounter`. A line that also logs the value is still reported.
 - A very long string in a `.java` file, such as an image as text, stopped the whole check with a `StackOverflowError`.
 - `optional-primitive-param` no longer reports a primitive `boolean`, because Spring uses `false` when it is missing.
 - `object-mapper-in-method` no longer reports `@Bean` methods and constructors, which create the mapper only once.
