@@ -76,6 +76,7 @@ public class Tests {
         csrfDisabled();
         optionalField();
         readOnlyWrite();
+        enableWebMvc();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) {
             System.exit(1);
@@ -466,6 +467,47 @@ public class Tests {
         findsNothing("text in a string with escaped quotes", rule, file, "String a = \"\\\"System.out.println(a)\\\"\";");
         findsNothing("other class", rule, file, "FileSystem.out.println(a);");
         findsNothing("logger", rule, file, "log.info(\"saved\");");
+    }
+
+    private static void enableWebMvc() {
+        Rule rule = new EnableWebMvcRule();
+        String file = "src/main/java/WebConfig.java";
+        finds("MVC annotation", rule, file,
+                "@Configuration\n@EnableWebMvc\npublic class WebConfig implements WebMvcConfigurer {}", 2);
+        finds("MVC annotation beside another annotation", rule, file,
+                "@Configuration @EnableWebMvc public class WebConfig {}", 1);
+        finds("MVC annotation with parentheses", rule, file, "@EnableWebMvc()", 1);
+        finds("MVC annotation after character literal", rule, file,
+                "@Example('\"') @EnableWebMvc", 1);
+        finds("qualified MVC annotation", rule, file,
+                "@org.springframework.web.servlet.config.annotation.EnableWebMvc", 1);
+        finds("MVC annotation after comment", rule, file,
+                "/* comment\nplain prose\n*/ @EnableWebMvc", 3);
+        finds("MVC annotation after literal", rule, file,
+                "@Example(\"// /*\") @EnableWebMvc", 1);
+        findsNothing("MVC import only", rule, file,
+                "import org.springframework.web.servlet.config.annotation.EnableWebMvc;");
+        findsNothing("MVC configurer only", rule, file,
+                "@Configuration\npublic class WebConfig implements WebMvcConfigurer {}");
+        findsNothing("MVC comment after code", rule, file, "@Configuration // @EnableWebMvc");
+        findsNothing("MVC line comment", rule, file, "// @EnableWebMvc");
+        findsNothing("MVC block comment", rule, file, "/*\n@EnableWebMvc\n*/");
+        findsNothing("MVC inline comment", rule, file, "/* @EnableWebMvc */ @Configuration");
+        findsNothing("MVC string literal", rule, file, "String example = \"@EnableWebMvc\";");
+        findsNothing("MVC escaped quote", rule, file, "String example = \"\\\"@EnableWebMvc\\\"\";");
+        findsNothing("MVC text block", rule, file, "String example = \"\"\"\n@EnableWebMvc\n\"\"\";");
+        finds("MVC after text block", rule, file,
+                "@Example(\"\"\"\n@EnableWebMvc\n\"\"\") @EnableWebMvc", 3);
+        findsNothing("MVC text block escaped delimiter", rule, file,
+                "String example = \"\"\"\n\\\"\"\"\n@EnableWebMvc\n\"\"\";");
+        findsNothing("MVC similar annotation", rule, file, "@EnableWebMvcTest @EnableWebMvc$Other @my.EnableWebMvc");
+        same("MVC checks Java", true, rule.checks(file));
+        same("MVC skips test Java", false, rule.checks("src/test/java/WebConfig.java"));
+        same("MVC skips non-Java", false, rule.checks("src/main/resources/example.txt"));
+        Problem problem = rule.run(file, List.of("@EnableWebMvc")).get(0);
+        same("MVC rule name", "enable-web-mvc", problem.rule());
+        same("MVC diagnostic recommends keeping configurer", true,
+                problem.message().contains("Remove the annotation and keep WebMvcConfigurer"));
     }
 
     private static void systemExit() {

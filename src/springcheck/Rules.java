@@ -12,6 +12,7 @@ public class Rules {
                 new MissingValidRule(),
                 new RequestMappingAnyMethodRule(),
                 new SystemOutRule(),
+                new EnableWebMvcRule(),
                 new OpenRequestsRule(),
                 new EmptyCatchRule(),
                 new CatchThrowableRule(),

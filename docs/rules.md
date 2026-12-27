@@ -161,6 +161,35 @@ public List<User> users() {
 
 Choose the method matching the operation, or give `@RequestMapping` an explicit `method` value. A class-level path prefix does not by itself need a method restriction.
 
+## enable-web-mvc
+
+In a Spring Boot MVC application, `@EnableWebMvc` takes full control of MVC
+configuration instead of keeping Boot's MVC auto-configuration. To retain
+Boot defaults while customizing MVC, use `WebMvcConfigurer` without the annotation.
+
+These examples assume the Spring MVC and `@Configuration` imports.
+
+**Before**
+
+```java
+@Configuration
+@EnableWebMvc
+public class WebConfig implements WebMvcConfigurer {
+}
+```
+
+**After**
+
+```java
+@Configuration
+public class WebConfig implements WebMvcConfigurer {
+}
+```
+
+Keep any existing `WebMvcConfigurer` overrides and remove the unused
+`EnableWebMvc` import. If full manual MVC configuration is intentional,
+use the documented ignore mechanism.
+
 ## system-out
 
 Writing directly to standard output or error bypasses application logging configuration, including levels and structured formatting.
