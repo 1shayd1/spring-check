@@ -781,3 +781,78 @@ UserService(UserRepository repository) {
 ```
 
 Remove `static` and pass the dependency to the constructor. Static methods that used the field need to become instance methods.
+
+## thread-sleep
+
+`Thread.sleep` blocks the current thread, so it cannot do other work while it waits. Under load, blocked threads can slow down the whole application.
+
+**Before**
+
+```java
+public void pollStatus() throws InterruptedException {
+    while (true) {
+        statusService.check();
+        Thread.sleep(5000);
+    }
+}
+```
+
+**After**
+
+```java
+@Scheduled(fixedDelay = 5000)
+public void pollStatus() {
+    statusService.check();
+}
+```
+
+Put the method in a Spring bean and enable scheduling with `@EnableScheduling`.
+
+## object-mapper-in-method
+
+Creating an `ObjectMapper` on every call wastes work and ignores the settings of the one Spring Boot configures.
+
+**Before**
+
+```java
+public String toJson(User user) throws Exception {
+    ObjectMapper mapper = new ObjectMapper();
+    return mapper.writeValueAsString(user);
+}
+```
+
+**After**
+
+```java
+private final ObjectMapper mapper;
+
+UserExporter(ObjectMapper mapper) {
+    this.mapper = mapper;
+}
+
+public String toJson(User user) throws Exception {
+    return mapper.writeValueAsString(user);
+}
+```
+
+## system-exit
+
+`System.exit` stops the whole JVM, so one failed operation takes down the application for everyone.
+
+**Before**
+
+```java
+if (config == null) {
+    System.exit(1);
+}
+```
+
+**After**
+
+```java
+if (config == null) {
+    throw new IllegalStateException("Configuration is missing");
+}
+```
+
+Throw an exception and let the caller or Spring handle it. To shut the application down on purpose, use `SpringApplication.exit(context)`.
