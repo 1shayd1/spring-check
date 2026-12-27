@@ -645,3 +645,67 @@ This rule detects methods whose names start with `save`, `update`,
 
 The rule checks method names, not the actual database operations
 inside the method.
+
+## static-date-format
+
+`SimpleDateFormat` is not thread-safe. A static one is shared by every request, which can produce wrong dates under load.
+
+**Before**
+
+```java
+private static final SimpleDateFormat FORMAT = new SimpleDateFormat("yyyy-MM-dd");
+```
+
+**After**
+
+```java
+private static final DateTimeFormatter FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd");
+```
+
+`DateTimeFormatter` is immutable and thread-safe. Format `java.time` types such as `LocalDate` with it.
+
+## static-value
+
+Spring does not inject `@Value` into a static field, so it stays `null`, `0` or `false`.
+
+**Before**
+
+```java
+@Value("${app.name}")
+private static String appName;
+```
+
+**After**
+
+```java
+private final String appName;
+
+AppInfo(@Value("${app.name}") String appName) {
+    this.appName = appName;
+}
+```
+
+Use a non-static field in a Spring bean, set through its constructor.
+
+## autowired-static
+
+Spring does not inject `@Autowired` into a static field, so the field stays `null`.
+
+**Before**
+
+```java
+@Autowired
+private static UserRepository repository;
+```
+
+**After**
+
+```java
+private final UserRepository repository;
+
+UserService(UserRepository repository) {
+    this.repository = repository;
+}
+```
+
+Remove `static` and pass the dependency to the constructor. Static methods that used the field need to become instance methods.
