@@ -274,6 +274,24 @@ server.error.include-stacktrace=never
 
 Keep detailed diagnostics in restricted server logs rather than public error responses.
 
+## error-message
+
+Including exception messages in Spring Boot's default HTTP error responses may expose internal details. Keep those details out of client-facing responses and use restricted server logs for diagnostics.
+
+**Before**
+
+```properties
+server.error.include-message=always
+```
+
+**After**
+
+```properties
+server.error.include-message=never
+```
+
+The rule checks this Spring Boot 3.x property in `application*.properties` files outside test sources. Spring Boot 4 uses `spring.web.error.include-message`, which this rule does not currently check. See the [Spring Boot 3.5](https://docs.spring.io/spring-boot/3.5/appendix/application-properties/index.html) and [4.0](https://docs.spring.io/spring-boot/4.0/appendix/application-properties/index.html) property references.
+
 ## print-stack-trace
 
 Printing an exception directly to standard error bypasses normal application logging, making failures harder to trace and filter.
@@ -460,6 +478,26 @@ spring.jpa.open-in-view=false
 ```
 
 Fetch what the view needs in the service layer instead of letting the view trigger lazy queries. This rule checks `.properties`, `.yml` and `.yaml` settings files.
+
+## unlimited-upload
+
+Removing multipart size limits can increase memory and disk pressure. Choose finite limits for each uploaded file and for the whole multipart request.
+
+**Before**
+
+```properties
+spring.servlet.multipart.max-file-size=-1
+spring.servlet.multipart.max-request-size=-1
+```
+
+**After**
+
+```properties
+spring.servlet.multipart.max-file-size=10MB
+spring.servlet.multipart.max-request-size=12MB
+```
+
+These are example limits; choose values appropriate for your workload, including other files and multipart overhead in the request limit. The rule checks the two literal `-1` settings in `application*.properties` files outside test sources, not YAML.
 
 ## database-without-ssl
 
