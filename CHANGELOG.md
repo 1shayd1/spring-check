@@ -4,6 +4,8 @@ All notable changes to Spring Check are listed here. The project uses [semantic 
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-27
+
 ### Added
 
 - `system-exit`: `System.exit(...)` in application code, which stops the whole JVM (#120 by @kekee0724).
@@ -19,6 +21,7 @@ All notable changes to Spring Check are listed here. The project uses [semantic 
 - `optional-primitive-param`: `@RequestParam(required = false)` on a primitive type (#110, #131 by @Sushil211).
 - `health-details`: `management.endpoint.health.show-details=always` (#39, #132 by @mrinosuke).
 - `csrf-disabled`: CSRF protection turned off (#22, #133 by @mrinosuke).
+- `spring-check:ignore-file` in one of the first ten lines skips the whole file (#37, #135 by @Navinkumar2001).
 
 ### Fixed
 
@@ -75,5 +78,8 @@ All notable changes to Spring Check are listed here. The project uses [semantic 
 
 First release, with the `hardcoded-secret`, `field-injection`, `private-transactional`, `system-out` and `empty-catch` rules, and a GitHub Action.
 
+[Unreleased]: https://github.com/Siddardha-CH/spring-check/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/Siddardha-CH/spring-check/compare/v0.3.0...v0.4.0
+[0.3.0]: https://github.com/Siddardha-CH/spring-check/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Siddardha-CH/spring-check/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Siddardha-CH/spring-check/releases/tag/v0.1.0
