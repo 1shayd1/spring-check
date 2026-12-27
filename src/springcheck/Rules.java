@@ -43,7 +43,7 @@ public class Rules {
                 new SecretInLogRule(),
                 new OpenCorsRule(),
                 new AutowiredStaticRule(),
-                new HeadersDisabledRule());
+                new HeadersDisabledRule(),
                 new SwaggerInProdRule(),
                 new OptionalPrimitiveParamRule(),
                 new HealthDetailsRule(),
