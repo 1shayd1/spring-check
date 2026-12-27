@@ -133,6 +133,10 @@ public User create(@Valid @RequestBody CreateUserRequest request) {
 
 Use a validation provider (for example, Spring Boot's validation starter) and define constraints on the request DTO.
 
+The rule skips request body types that do not require
+cascading bean validation: `String`, `byte[]`, `JsonNode`,
+`ObjectNode`, and types starting with `Map`.
+
 ## request-mapping-any-method
 
 A method-level mapping without an HTTP method restriction can route unexpected request methods to the same handler.
@@ -302,7 +306,7 @@ Pass values as parameters (`?` or `:name`), and the driver keeps them apart from
 
 ## transactional-self-call
 
-Spring adds transactions through a proxy around the bean. A call from inside the same class goes straight to the method, so the proxy never sees it and no transaction starts.
+Spring adds transactions through a proxy around the bean. A call from inside the same class goes straight to the method, so the proxy never sees it and no transaction starts. A call from inside another `@Transactional` method is not reported, because it already runs in that method's transaction (a class-level `@Transactional` counts for public methods), unless the called method asks for `REQUIRES_NEW`, `NESTED` or `NOT_SUPPORTED`, which the caller's transaction cannot provide.
 
 **Before**
 
@@ -371,7 +375,6 @@ spring.h2.console.enabled=false
 ```
 
 Keep the console for local development only, and turn it off in every profile that reaches a server. This rule checks `.properties` files; YAML can come in a later issue.
-
 
 ## open-cors
 
@@ -549,6 +552,68 @@ http.csrf(AbstractHttpConfigurer::disable);
 
 ```java
 http.csrf(Customizer.withDefaults());
+```
+
+## optional-field
+
+`Optional` is made to be returned from a method. As a field it is not
+`Serializable` and adds an extra object. As a parameter it forces every caller
+to wrap the value.
+
+**Before**
+
+```java
+private Optional<String> nickname;
+
+public void update(Optional<String> nickname) { ... }
+```
+
+**After**
+
+```java
+private String nickname;
+
+public Optional<String> getNickname() { return Optional.ofNullable(nickname); }
+public void update(String nickname) { ... }
+```
+
+Use a plain nullable field and an overloaded method. An `Optional` return type
+and an `Optional` local variable are not reported.
+
+## final-transactional
+
+Spring's transaction proxy (CGLIB) cannot override a `final` method, so `@Transactional` on it is ignored and the method runs without a transaction.
+
+**Before**
+
+```java
+@Transactional
+public final void transfer(Account from, Account to) { ... }
+```
+
+**After**
+
+```java
+@Transactional
+public void transfer(Account from, Account to) { ... }
+```
+
+## secret-in-log
+
+A password, secret or token passed to a log call ends up in log files, which more people can read than the code. Leave the value out.
+
+Names that only identify or count a secret are not reported: a name ending in `Id`, `Ids`, `Name`, `Type`, `Count` or `Counter`, or a variable followed by `.getName()` or `.getId()`. A line that also logs the value, such as `token.getValue()`, is still reported.
+
+**Before**
+
+```java
+log.info("Access token: {}", request.getAccessToken());
+```
+
+**After**
+
+```java
+log.info("Access token received for client {}", clientId);
 ```
 
 ## readonly-write

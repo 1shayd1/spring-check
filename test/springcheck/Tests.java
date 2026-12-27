@@ -20,6 +20,7 @@ public class Tests {
         hardcodedSecret();
         fieldInjection();
         privateTransactional();
+        finalTransactional();
         privateAsync();
         missingValid();
         requestMappingAnyMethod();
@@ -73,6 +74,7 @@ public class Tests {
         optionalPrimitiveParam();
         healthDetails();
         csrfDisabled();
+        optionalField();
         readOnlyWrite();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) {
@@ -169,6 +171,18 @@ public class Tests {
         findsNothing("different annotation", rule, file, "@TransactionalEventListener\nprivate void onOrder() {");
     }
 
+    private static void finalTransactional() {
+        Rule rule = new FinalTransactionalRule();
+        String file = "src/main/java/AccountService.java";
+        finds("final method on next line", rule, file, "@Transactional\npublic final void transfer(Account from, Account to) {", 1);
+        finds("final method on same line", rule, file, "@Transactional public final void transfer(Account from, Account to) {", 1);
+        finds("final method with options", rule, file, "@Transactional(readOnly = true)\nprotected final List<String> findAll() {", 1);
+        findsNothing("method that is not final", rule, file, "@Transactional\npublic void transfer(Account from, Account to) {");
+        findsNothing("final method without annotation", rule, file, "public final void helper() {");
+        findsNothing("final parameter", rule, file, "@Transactional\npublic void save(final Account account) {");
+        findsNothing("private final method", rule, file, "@Transactional\nprivate final void save() {");
+    }
+
     private static void privateAsync() {
         Rule rule = new PrivateAsyncRule();
         String file = "src/main/java/EmailService.java";
@@ -191,6 +205,18 @@ public class Tests {
         findsNothing("validated before request body", rule, file, "public User save(@Validated @RequestBody User user) {");
         findsNothing("valid on previous line", rule, file, "public User save(\n    @Valid\n    @RequestBody User user) {");
         findsNothing("commented line", rule, file, "// public User save(@RequestBody User user) {");
+        // Request body types that don't need cascading validation
+        finds("DTO without valid", rule, file, "public User create(@RequestBody UserRequest request) {", 1);
+        findsNothing("String request body", rule, file, "public String exchange(@RequestBody String query) {");
+        findsNothing("byte array request body", rule, file, "public void upload(@RequestBody byte[] data) {");
+        findsNothing("JsonNode request body", rule, file, "public void patch(@RequestBody JsonNode patch) {");
+        findsNothing("ObjectNode request body", rule, file, "public void patch(@RequestBody ObjectNode patch) {");
+        findsNothing("Map request body", rule, file, "public void raw(@RequestBody Map<String, Object> body) {");
+        // Annotation between @RequestBody and parameter type
+        findsNothing("String request body with NotNull", rule, file, "public String exchange(@RequestBody @NotNull String query) {");
+        findsNothing("fully qualified String request body", rule, file, "public String exchange(@RequestBody java.lang.String query) {");
+        findsNothing("fully qualified JsonNode request body", rule, file, "public void patch(@RequestBody com.fasterxml.jackson.databind.JsonNode patch) {");
+        findsNothing("fully qualified Map request body", rule, file, "public void raw(@RequestBody java.util.Map<String, Object> body) {");
     }
 
     private static void requestMappingAnyMethod() {
@@ -319,8 +345,18 @@ public class Tests {
         finds("call with arguments on the next line", rule, file, "public void run(Row row) {\n    saveOne(\n        row);\n}\n" + saveOne, 2);
         finds("this on one line, name on the next", rule, file, "public void run(Row row) {\n    this\n        .saveOne(row);\n}\n" + saveOne, 3);
         finds("this. then the name on the next line", rule, file, "public void run(Row row) {\n    this.\n        saveOne(row);\n}\n" + saveOne, 3);
-        finds("call inside another @Transactional method", rule, file, "@Transactional\npublic void importAll(List<Row> rows) {\n    saveOne(rows.get(0));\n}\n" + saveOne, 3);
-        finds("recursive call", rule, file, "@Transactional\npublic void saveOne(Row row) {\n    if (row.isBad()) saveOne(row.fixed());\n}", 3);
+        // Inside another @Transactional method the call already runs in that transaction.
+        findsNothing("call inside another @Transactional method", rule, file, "@Transactional\npublic void importAll(List<Row> rows) {\n    saveOne(rows.get(0));\n}\n" + saveOne);
+        findsNothing("call in a lambda inside a @Transactional method", rule, file, "@Transactional\npublic void importAll(List<Row> rows) {\n    rows.forEach(row -> saveOne(row));\n}\n" + saveOne);
+        findsNothing("recursive call", rule, file, "@Transactional\npublic void saveOne(Row row) {\n    if (row.isBad()) saveOne(row.fixed());\n}");
+        // Propagation the caller's transaction cannot provide is still reported.
+        finds("REQUIRES_NEW inside a @Transactional method", rule, file, "@Transactional\npublic void importAll(Row row) {\n    saveOne(row);\n}\n@Transactional(propagation = Propagation.REQUIRES_NEW)\npublic void saveOne(Row row) {\n}", 3);
+        finds("NESTED inside a @Transactional method", rule, file, "@Transactional\npublic void importAll(Row row) {\n    saveOne(row);\n}\n@Transactional(propagation = Propagation.NESTED)\npublic void saveOne(Row row) {\n}", 3);
+        finds("NOT_SUPPORTED inside a @Transactional method", rule, file, "@Transactional\npublic void importAll(Row row) {\n    saveOne(row);\n}\n@Transactional(propagation = Propagation.NOT_SUPPORTED)\npublic void saveOne(Row row) {\n}", 3);
+        findsNothing("REQUIRED inside a @Transactional method", rule, file, "@Transactional\npublic void importAll(Row row) {\n    saveOne(row);\n}\n@Transactional(propagation = Propagation.REQUIRED)\npublic void saveOne(Row row) {\n}");
+        finds("call after the @Transactional method ends", rule, file, "@Transactional\npublic void importAll(Row row) {\n}\npublic void run(Row row) {\n    saveOne(row);\n}\n" + saveOne, 5);
+        findsNothing("class-level @Transactional covers a public caller", rule, file, "@Transactional\npublic class OrderService {\n    public void importAll(Row row) {\n        saveOne(row);\n    }\n    @Transactional\n    public void saveOne(Row row) {\n    }\n}");
+        finds("class-level @Transactional does not cover a private caller", rule, file, "@Transactional\npublic class OrderService {\n    private void importAll(Row row) {\n        saveOne(row);\n    }\n    @Transactional\n    public void saveOne(Row row) {\n    }\n}", 4);
         finds("call after a char literal with a quote", rule, file, "public void run(Row row) {\n    char q = '\"';\n    saveOne(row);\n}\n" + saveOne, 3);
         same("two calls", List.of(2, 4), linesFound(rule, file, "public void run(Row row) {\n    saveOne(row);\n    other();\n    saveOne(row);\n}\n" + saveOne));
 
@@ -777,9 +813,16 @@ public class Tests {
         same("leading ./ is removed", "src/A.java", SarifOutput.uri("./src/A.java", base));
         same("absolute path inside the folder", "src/A.java", SarifOutput.uri(base.resolve("src/A.java").toString(), base));
         same("backslashes become slashes", "src/A.java", SarifOutput.uri("src\\A.java", base));
-        String encoded = SarifOutput.uri("my dir/a \"b\" \u00e9.java", base);
-        same("spaces, quotes and non-ASCII are percent-encoded", "my%20dir/a%20%22b%22%20%C3%A9.java", encoded);
+        // A double quote cannot be part of a Windows filename, so Path.of rejects it there
+        // before the encoding can run. Spaces, #, % and non-ASCII exercise the encoding on
+        // every platform; the quote case only runs where the filesystem allows it.
+        String encoded = SarifOutput.uri("my dir/a #b % \u00e9.java", base);
+        same("spaces, # % and non-ASCII are percent-encoded", "my%20dir/a%20%23b%20%25%20%C3%A9.java", encoded);
         same("encoded uri is a valid URI", encoded, URI.create(encoded).toString());
+        if (!System.getProperty("os.name").startsWith("Windows")) {
+            same("quotes are percent-encoded", "my%20dir/a%20%22b%22%20%C3%A9.java",
+                    SarifOutput.uri("my dir/a \"b\" \u00e9.java", base));
+        }
         same("path outside the folder keeps ..", "../other/A.java",
                 SarifOutput.uri(base.resolve("../other/A.java").toString(), base));
     }
@@ -1351,6 +1394,14 @@ public class Tests {
         finds("secret variable", rule, file, "log.warn(\"key {}\", secretKey);", 1);
         finds("getter", rule, file, "LOG.error(\"bad login {}\", user.getPassword());", 1);
         findsNothing("no secret argument", rule, file, "log.info(\"Login for {}\", user);");
+        findsNothing("secret id", rule, file, "log.trace(\"Executing deleteSecret [{}]\", secretId);");
+        findsNothing("name of a token cookie", rule, file,
+                "log.debug(\"created cookie '{}'\", accessTokenCookie.getName());");
+        findsNothing("token counter", rule, file,
+                "log.info(\"Total tokens spent: {}\", totalTokenCounter.get());");
+        finds("plain token", rule, file, "log.info(\"token {}\", token);", 1);
+        finds("token getter", rule, file, "log.info(\"Access token: {}\", request.getAccessToken());", 1);
+        finds("name and value", rule, file, "log.debug(\"{}={}\", token.getName(), token.getValue());", 1);
         findsNothing("word only in the message", rule, file,
                 "log.warn(\"Password reset requested for {}\", user);");
         findsNothing("comment", rule, file, "// log.info(\"password {}\", password);");
@@ -1422,4 +1473,24 @@ public class Tests {
             "// @Transactional(readOnly = true)\npublic void saveOrder() {}");
 }
 
+    private static void optionalField() {
+        Rule rule = new OptionalFieldRule();
+        String file = "src/main/java/User.java";
+        finds("optional field", rule, file, "private Optional<String> nickname;", 1);
+        finds("optional field with value", rule, file,
+                "private static final Optional<String> EMPTY = Optional.empty();", 1);
+        finds("optional parameter", rule, file,
+                "public void update(Optional<String> nickname) { }", 1);
+        finds("parameter among others", rule, file,
+                "void update(long id, Optional<Map<String, Integer>> tags, int n) { }", 1);
+        finds("parameter on its own line", rule, file, "void update(long id,\n        Optional<String> nickname,\n        int n) { }", 2);
+        findsNothing("optional return type", rule, file, "public Optional<User> findUser(long id) { return null; }");
+        findsNothing("plain field", rule, file, "private String nickname;");
+        findsNothing("local variable", rule, file, "Optional<User> user = repository.find(id);");
+        findsNothing("final local variable", rule, file, "final Optional<User> user = repository.find(id);");
+        findsNothing("private optional return type", rule, file, "private Optional<User> find(long id) { return null; }");
+        findsNothing("comment", rule, file, "// private Optional<String> nickname;");
+        same("skips test java files", false, rule.checks("src/test/java/UserTest.java"));
+        same("checks main java files", true, rule.checks(file));
+    }
 }

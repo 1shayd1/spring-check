@@ -47,6 +47,8 @@ public class Rules {
                 new OptionalPrimitiveParamRule(),
                 new HealthDetailsRule(),
                 new CsrfDisabledRule(),
+                new OptionalFieldRule(),
+                new FinalTransactionalRule(),
                 new ReadOnlyWriteRule());
     }
 }
