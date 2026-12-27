@@ -7,7 +7,7 @@ import java.util.regex.Pattern;
 public class SystemOutRule implements Rule {
     private static final Pattern PRINT = Pattern.compile("\\bSystem\\.(?:out|err)\\.print");
     // Characters are matched too, so that '"' does not look like the start of a string.
-    private static final Pattern TEXT = Pattern.compile("\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])+'");
+    private static final Pattern TEXT = Pattern.compile("\"(?:\\\\.|[^\"\\\\])*+\"|'(?:\\\\.|[^'\\\\])++'");
     private static final Pattern COMMENT = Pattern.compile("//.*|/\\*.*?(?:\\*/|$)");
 
     @Override

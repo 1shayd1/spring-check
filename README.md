@@ -51,6 +51,13 @@ It is plain Java with no libraries, and it needs no API key. Your code is never 
 | `secret-in-log` | A password, secret or token variable passed to a log call, so the value ends up in log files |
 | `autowired-static` | `@Autowired` on a `static` field, which Spring does not inject |
 | [`headers-disabled`](docs/rules.md#headers-disabled) | `http.headers().disable()` or `http.headers(headers -> headers.disable())`, which turns off Spring Security's default security headers such as `X-Frame-Options` and `X-Content-Type-Options` |
+| [`swagger-in-prod`](docs/rules.md#swagger-in-prod) | `springdoc.swagger-ui.enabled=true` in `application-prod.properties`, which lets anyone list and try every endpoint |
+| [`optional-primitive-param`](docs/rules.md#optional-primitive-param) | `@RequestParam(required = false)` on a primitive type, which fails when the parameter is missing |
+| [`health-details`](docs/rules.md#health-details) | `management.endpoint.health.show-details=always`, which shows health details to everyone |
+| [`csrf-disabled`](docs/rules.md#csrf-disabled) | CSRF protection turned off with `csrf().disable()`, so another site can make a logged-in user's browser send requests |
+| [`optional-field`](docs/rules.md#optional-field) | `Optional` used as a field or a method parameter, where it is not `Serializable` and forces callers to wrap values |
+| [`final-transactional`](docs/rules.md#final-transactional) | `@Transactional` on a `final` method, which Spring ignores |
+| [`readonly-write`](docs/rules.md#readonly-write) | A potential write method annotated with `@Transactional(readOnly = true)`, which may prevent changes from being flushed |
 
 A default value counts too: `${API_KEY:my-real-key}` still puts the key in your repo.
 
@@ -68,13 +75,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: Siddardha-CH/spring-check@v0.3.0
+      - uses: Siddardha-CH/spring-check@v0.4.0
 ```
 
 If your Spring project is in a subfolder, add its path:
 
 ```yaml
-      - uses: Siddardha-CH/spring-check@v0.3.0
+      - uses: Siddardha-CH/spring-check@v0.4.0
         with:
           path: backend
 ```
@@ -86,7 +93,7 @@ The check fails if it finds a problem.
 To report problems without failing the build, set `fail-on-problems` to `false` (it defaults to `true`):
 
 ```yaml
-      - uses: Siddardha-CH/spring-check@v0.3.0
+      - uses: Siddardha-CH/spring-check@v0.4.0
         with:
           fail-on-problems: false
 ```
@@ -159,7 +166,7 @@ jobs:
           distribution: temurin
           java-version: 17
       - name: Get Spring Check
-        run: git clone --depth 1 --branch v0.3.0 https://github.com/Siddardha-CH/spring-check.git "$RUNNER_TEMP/spring-check"
+        run: git clone --depth 1 --branch v0.4.0 https://github.com/Siddardha-CH/spring-check.git "$RUNNER_TEMP/spring-check"
       - name: Compile Spring Check
         run: javac -d "$RUNNER_TEMP/classes" "$RUNNER_TEMP"/spring-check/src/springcheck/*.java
       - name: Run Spring Check
@@ -171,7 +178,7 @@ jobs:
           sarif_file: spring-check.sarif
 ```
 
-The run step fails when problems are found, as the Action does. The upload step still runs, so the alerts appear anyway. As with JSON, stdout holds only the file and the counts go to stderr. `--list-rules` does not take `--format sarif`; that combination prints an error and exits with code 2. Code scanning must be enabled for the repository. The workflow clones the v0.3.0 tag, the first release with `--format sarif`. Pull requests from forks get a read-only token, so the upload cannot write their alerts.
+The run step fails when problems are found, as the Action does. The upload step still runs, so the alerts appear anyway. As with JSON, stdout holds only the file and the counts go to stderr. `--list-rules` does not take `--format sarif`; that combination prints an error and exits with code 2. Code scanning must be enabled for the repository. The workflow clones the v0.4.0 tag; `--format sarif` needs v0.3.0 or later. Pull requests from forks get a read-only token, so the upload cannot write their alerts.
 
 ## Ignoring a line
 
@@ -185,6 +192,22 @@ System.out.println("Starting"); // spring-check:ignore
 app.demo.password=demo # spring-check:ignore
 ```
 
+To ignore a whole file, put a standalone `spring-check:ignore-file` comment on one
+of its first ten lines (including blank lines). No rules report problems in that
+file; other files are still checked. For Java:
+
+```java
+// spring-check:ignore-file
+```
+
+For properties and YAML:
+
+```properties
+# spring-check:ignore-file
+```
+
+A marker after line 10 has no effect.
+
 ## Turning rules off for a project
 
 To turn rules off for a whole project, add a file named `.spring-check` in the folder you check:
@@ -195,6 +218,14 @@ disable=system-out,field-injection
 ```
 
 The listed rules do not run. Several `disable=` lines add up. Spaces around `=` and commas are fine, and blank lines and lines starting with `#` are ignored. A comment must be on its own line. An unknown rule name, or any line that is not `disable=...`, stops the run with a message and exit code 2, so a typo cannot quietly leave a rule on. Rule names are listed by `--list-rules`. If you give a single file instead of a folder, no `.spring-check` is read.
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | No problems found |
+| 1 | Problems found |
+| 2 | Bad input, such as a folder that does not exist |
 
 ## Limits
 

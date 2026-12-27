@@ -2,7 +2,6 @@ package springcheck;
 
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -20,6 +19,13 @@ public class TransactionalSelfCallRule implements Rule {
     private static final Pattern CALL = Pattern.compile("(\\p{javaJavaIdentifierStart}\\p{javaJavaIdentifierPart}*)\\s*\\(");
     // A name after one of these words is a call, not a declaration (for example "return save(row);").
     private static final Set<String> EXPRESSION_WORDS = Set.of("return", "throw", "else", "yield", "assert", "do", "new");
+    // Propagation that the caller's transaction cannot provide, so the self-call still matters.
+    private static final Pattern NEEDS_OWN = Pattern.compile("\\b(?:REQUIRES_NEW|NESTED|NOT_SUPPORTED)\\b");
+    private static final Pattern PUBLIC = Pattern.compile("\\bpublic\\b");
+
+    /** A method body: where it starts and ends, and whether it runs in a transaction. */
+    private record Body(int start, int end, boolean transactional) {
+    }
 
     @Override
     public String name() {
@@ -34,12 +40,14 @@ public class TransactionalSelfCallRule implements Rule {
     @Override
     public List<Problem> run(String file, List<String> lines) {
         String code = code(lines);
-        Set<String> methods = transactionalMethods(code);
+        Map<String, Boolean> methods = transactionalMethods(code);
+        List<Body> bodies = methodBodies(code);
         List<Problem> problems = new ArrayList<>();
         Matcher call = CALL.matcher(code);
         while (call.find()) {
             String method = call.group(1);
-            if (methods.contains(method) && isCall(code, call.start(1))) {
+            if (methods.containsKey(method) && isCall(code, call.start(1))
+                    && !insideTransaction(bodies, call.start(1), methods.get(method))) {
                 problems.add(new Problem(file, lineOf(code, call.start(1)), name(),
                         method + " is @Transactional, but calling it from its own class skips the proxy, so the transaction does not apply. Move the method to another bean."));
             }
@@ -47,11 +55,114 @@ public class TransactionalSelfCallRule implements Rule {
         return problems;
     }
 
-    /** Names of the @Transactional methods that are declared only once in the file. */
-    private static Set<String> transactionalMethods(String code) {
-        Set<String> annotated = new HashSet<>();
+    /**
+     * Whether the call sits in a @Transactional method, so it already runs in that transaction.
+     * A called method that asks for REQUIRES_NEW, NESTED or NOT_SUPPORTED still needs its own
+     * transaction handling, which the self-call skips, so those calls are still reported.
+     */
+    private static boolean insideTransaction(List<Body> bodies, int at, boolean needsOwn) {
+        if (needsOwn) {
+            return false;
+        }
+        Body innermost = null;
+        for (Body body : bodies) {
+            if (body.start() < at && at < body.end()
+                    && (innermost == null || body.start() > innermost.start())) {
+                innermost = body;
+            }
+        }
+        return innermost != null && innermost.transactional();
+    }
+
+    /** Every method body in the file, with whether the method itself is @Transactional. */
+    private static List<Body> methodBodies(String code) {
+        boolean classTransactional = classTransactional(code);
+        List<Body> bodies = new ArrayList<>();
+        Matcher found = CALL.matcher(code);
+        while (found.find()) {
+            if (!isDeclaration(token(code, found.start(1)))) {
+                continue;
+            }
+            int afterParams = skipParens(code, found.end() - 1);
+            int brace = bodyBrace(code, afterParams);
+            if (brace < 0) {
+                continue;
+            }
+            String head = code.substring(headStart(code, found.start(1)), found.start(1));
+            boolean transactional = TRANSACTIONAL.matcher(head).find()
+                    || (classTransactional && PUBLIC.matcher(head).find());
+            bodies.add(new Body(brace, skipBraces(code, brace), transactional));
+        }
+        return bodies;
+    }
+
+    /** Whether a @Transactional sits on a class, interface, enum or record declaration. */
+    private static boolean classTransactional(String code) {
         Matcher found = TRANSACTIONAL.matcher(code);
         while (found.find()) {
+            int pos = skipBlanks(code, skipAnnotation(code, found.start()));
+            while (pos < code.length() && code.charAt(pos) == '@') {
+                pos = skipBlanks(code, skipAnnotation(code, pos));
+            }
+            String rest = MODIFIERS.matcher(code.substring(pos)).replaceFirst("");
+            if (TYPE_KEYWORD.matcher(rest).find()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The '{' that opens a method body after its parameters, or -1 for a declaration without one. */
+    private static int bodyBrace(String code, int from) {
+        int i = from;
+        while (i < code.length()) {
+            char c = code.charAt(i);
+            if (c == '{') {
+                return i;
+            }
+            if (c == ';' || c == '=') {
+                return -1;
+            }
+            if (c == '@') {
+                i = skipAnnotation(code, i);
+            } else {
+                i++;
+            }
+        }
+        return -1;
+    }
+
+    /** Start of a declaration head: just after the previous ';', '{' or '}'. */
+    private static int headStart(String code, int nameAt) {
+        int i = nameAt - 1;
+        while (i >= 0 && ";{}".indexOf(code.charAt(i)) < 0) {
+            i--;
+        }
+        return i + 1;
+    }
+
+    /** From the '{' at open, returns the index of the matching '}', or the end of the file. */
+    private static int skipBraces(String code, int open) {
+        int depth = 0;
+        for (int i = open; i < code.length(); i++) {
+            if (code.charAt(i) == '{') {
+                depth++;
+            } else if (code.charAt(i) == '}' && --depth == 0) {
+                return i;
+            }
+        }
+        return code.length();
+    }
+
+    /**
+     * The @Transactional methods declared only once in the file, mapped to whether their
+     * propagation (REQUIRES_NEW, NESTED or NOT_SUPPORTED) needs more than the caller's transaction.
+     */
+    private static Map<String, Boolean> transactionalMethods(String code) {
+        Map<String, Boolean> annotated = new HashMap<>();
+        Matcher found = TRANSACTIONAL.matcher(code);
+        while (found.find()) {
+            boolean needsOwn = NEEDS_OWN.matcher(code.substring(found.start(), skipAnnotation(code, found.start()))).find();
             int pos = skipBlanks(code, skipAnnotation(code, found.start()));
             while (pos < code.length() && code.charAt(pos) == '@') {
                 pos = skipBlanks(code, skipAnnotation(code, pos));
@@ -62,7 +173,7 @@ public class TransactionalSelfCallRule implements Rule {
                 Matcher method = METHOD_HEAD.matcher(head);
                 // No return type means a constructor, and a class-level annotation has "class" before the name.
                 if (method.matches() && !method.group(1).isBlank() && !TYPE_KEYWORD.matcher(method.group(1)).find()) {
-                    annotated.add(method.group(2));
+                    annotated.merge(method.group(2), needsOwn, (a, b) -> a || b);
                 }
             }
         }
@@ -70,11 +181,11 @@ public class TransactionalSelfCallRule implements Rule {
         Map<String, Integer> declared = new HashMap<>();
         Matcher call = CALL.matcher(code);
         while (call.find()) {
-            if (annotated.contains(call.group(1)) && isDeclaration(token(code, call.start(1)))) {
+            if (annotated.containsKey(call.group(1)) && isDeclaration(token(code, call.start(1)))) {
                 declared.merge(call.group(1), 1, Integer::sum);
             }
         }
-        annotated.removeIf(method -> declared.getOrDefault(method, 0) != 1);
+        annotated.keySet().removeIf(method -> declared.getOrDefault(method, 0) != 1);
         return annotated;
     }
 

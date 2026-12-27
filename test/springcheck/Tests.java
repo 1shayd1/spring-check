@@ -20,13 +20,16 @@ public class Tests {
         hardcodedSecret();
         fieldInjection();
         privateTransactional();
+        finalTransactional();
         privateAsync();
         missingValid();
         requestMappingAnyMethod();
         systemOut();       
         databaseWithoutSsl();
+        swaggerInProd();
         skipsBuildFolders();
         inlineIgnore();
+        fileIgnore();
         projectConfig();
         output();
         jsonOutput();
@@ -40,6 +43,7 @@ public class Tests {
         plainTextPasswords();
         listRules();
         readmeListsEveryRule();
+        longStrings();
         errorStacktrace();
         printStackTrace();
         exceptionWithoutCause();
@@ -67,6 +71,12 @@ public class Tests {
         secretInLog();
         autowiredStatic();
         headersDisabled();
+        missingFolder();
+        optionalPrimitiveParam();
+        healthDetails();
+        csrfDisabled();
+        optionalField();
+        readOnlyWrite();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) {
             System.exit(1);
@@ -162,6 +172,18 @@ public class Tests {
         findsNothing("different annotation", rule, file, "@TransactionalEventListener\nprivate void onOrder() {");
     }
 
+    private static void finalTransactional() {
+        Rule rule = new FinalTransactionalRule();
+        String file = "src/main/java/AccountService.java";
+        finds("final method on next line", rule, file, "@Transactional\npublic final void transfer(Account from, Account to) {", 1);
+        finds("final method on same line", rule, file, "@Transactional public final void transfer(Account from, Account to) {", 1);
+        finds("final method with options", rule, file, "@Transactional(readOnly = true)\nprotected final List<String> findAll() {", 1);
+        findsNothing("method that is not final", rule, file, "@Transactional\npublic void transfer(Account from, Account to) {");
+        findsNothing("final method without annotation", rule, file, "public final void helper() {");
+        findsNothing("final parameter", rule, file, "@Transactional\npublic void save(final Account account) {");
+        findsNothing("private final method", rule, file, "@Transactional\nprivate final void save() {");
+    }
+
     private static void privateAsync() {
         Rule rule = new PrivateAsyncRule();
         String file = "src/main/java/EmailService.java";
@@ -184,6 +206,18 @@ public class Tests {
         findsNothing("validated before request body", rule, file, "public User save(@Validated @RequestBody User user) {");
         findsNothing("valid on previous line", rule, file, "public User save(\n    @Valid\n    @RequestBody User user) {");
         findsNothing("commented line", rule, file, "// public User save(@RequestBody User user) {");
+        // Request body types that don't need cascading validation
+        finds("DTO without valid", rule, file, "public User create(@RequestBody UserRequest request) {", 1);
+        findsNothing("String request body", rule, file, "public String exchange(@RequestBody String query) {");
+        findsNothing("byte array request body", rule, file, "public void upload(@RequestBody byte[] data) {");
+        findsNothing("JsonNode request body", rule, file, "public void patch(@RequestBody JsonNode patch) {");
+        findsNothing("ObjectNode request body", rule, file, "public void patch(@RequestBody ObjectNode patch) {");
+        findsNothing("Map request body", rule, file, "public void raw(@RequestBody Map<String, Object> body) {");
+        // Annotation between @RequestBody and parameter type
+        findsNothing("String request body with NotNull", rule, file, "public String exchange(@RequestBody @NotNull String query) {");
+        findsNothing("fully qualified String request body", rule, file, "public String exchange(@RequestBody java.lang.String query) {");
+        findsNothing("fully qualified JsonNode request body", rule, file, "public void patch(@RequestBody com.fasterxml.jackson.databind.JsonNode patch) {");
+        findsNothing("fully qualified Map request body", rule, file, "public void raw(@RequestBody java.util.Map<String, Object> body) {");
     }
 
     private static void requestMappingAnyMethod() {
@@ -312,8 +346,18 @@ public class Tests {
         finds("call with arguments on the next line", rule, file, "public void run(Row row) {\n    saveOne(\n        row);\n}\n" + saveOne, 2);
         finds("this on one line, name on the next", rule, file, "public void run(Row row) {\n    this\n        .saveOne(row);\n}\n" + saveOne, 3);
         finds("this. then the name on the next line", rule, file, "public void run(Row row) {\n    this.\n        saveOne(row);\n}\n" + saveOne, 3);
-        finds("call inside another @Transactional method", rule, file, "@Transactional\npublic void importAll(List<Row> rows) {\n    saveOne(rows.get(0));\n}\n" + saveOne, 3);
-        finds("recursive call", rule, file, "@Transactional\npublic void saveOne(Row row) {\n    if (row.isBad()) saveOne(row.fixed());\n}", 3);
+        // Inside another @Transactional method the call already runs in that transaction.
+        findsNothing("call inside another @Transactional method", rule, file, "@Transactional\npublic void importAll(List<Row> rows) {\n    saveOne(rows.get(0));\n}\n" + saveOne);
+        findsNothing("call in a lambda inside a @Transactional method", rule, file, "@Transactional\npublic void importAll(List<Row> rows) {\n    rows.forEach(row -> saveOne(row));\n}\n" + saveOne);
+        findsNothing("recursive call", rule, file, "@Transactional\npublic void saveOne(Row row) {\n    if (row.isBad()) saveOne(row.fixed());\n}");
+        // Propagation the caller's transaction cannot provide is still reported.
+        finds("REQUIRES_NEW inside a @Transactional method", rule, file, "@Transactional\npublic void importAll(Row row) {\n    saveOne(row);\n}\n@Transactional(propagation = Propagation.REQUIRES_NEW)\npublic void saveOne(Row row) {\n}", 3);
+        finds("NESTED inside a @Transactional method", rule, file, "@Transactional\npublic void importAll(Row row) {\n    saveOne(row);\n}\n@Transactional(propagation = Propagation.NESTED)\npublic void saveOne(Row row) {\n}", 3);
+        finds("NOT_SUPPORTED inside a @Transactional method", rule, file, "@Transactional\npublic void importAll(Row row) {\n    saveOne(row);\n}\n@Transactional(propagation = Propagation.NOT_SUPPORTED)\npublic void saveOne(Row row) {\n}", 3);
+        findsNothing("REQUIRED inside a @Transactional method", rule, file, "@Transactional\npublic void importAll(Row row) {\n    saveOne(row);\n}\n@Transactional(propagation = Propagation.REQUIRED)\npublic void saveOne(Row row) {\n}");
+        finds("call after the @Transactional method ends", rule, file, "@Transactional\npublic void importAll(Row row) {\n}\npublic void run(Row row) {\n    saveOne(row);\n}\n" + saveOne, 5);
+        findsNothing("class-level @Transactional covers a public caller", rule, file, "@Transactional\npublic class OrderService {\n    public void importAll(Row row) {\n        saveOne(row);\n    }\n    @Transactional\n    public void saveOne(Row row) {\n    }\n}");
+        finds("class-level @Transactional does not cover a private caller", rule, file, "@Transactional\npublic class OrderService {\n    private void importAll(Row row) {\n        saveOne(row);\n    }\n    @Transactional\n    public void saveOne(Row row) {\n    }\n}", 4);
         finds("call after a char literal with a quote", rule, file, "public void run(Row row) {\n    char q = '\"';\n    saveOne(row);\n}\n" + saveOne, 3);
         same("two calls", List.of(2, 4), linesFound(rule, file, "public void run(Row row) {\n    saveOne(row);\n    other();\n    saveOne(row);\n}\n" + saveOne));
 
@@ -350,6 +394,61 @@ public class Tests {
         same("skips test java files", false, rule.checks("src/test/java/OrderServiceTest.java"));
         same("skips non-java files", false, rule.checks("README.md"));
         same("checks service files", true, rule.checks(file));
+    }
+
+    /** A very long string, such as an image as text, once stopped the whole check with a StackOverflowError. */
+    private static void longStrings() {
+        String text = "x".repeat(100_000);
+        List<String> code = List.of("class Images {", "    String icon = \"" + text + "\";", "}");
+        for (Rule rule : Rules.all()) {
+            boolean finished = true;
+            try {
+                rule.run("src/main/java/Images.java", code);
+                rule.run("src/main/resources/application.yml", List.of("icon: \"" + text + "\""));
+            } catch (StackOverflowError error) {
+                finished = false;
+            }
+            same("long string in " + rule.name(), true, finished);
+        }
+    }
+
+    private static void optionalPrimitiveParam() {
+        Rule rule = new OptionalPrimitiveParamRule();
+        String file = "src/main/java/ItemController.java";
+        finds("optional int", rule, file,
+                "public List<Item> items(@RequestParam(required = false) int page) { return null; }", 1);
+        finds("optional long with name", rule, file,
+                "void run(@RequestParam(value = \"id\", required=false) long id) { }", 1);
+        findsNothing("boolean, which Spring sets to false", rule, file,
+                "void run(@RequestParam(required = false) boolean flag) { }");
+        finds("annotation over lines", rule, file,
+                "void run(@RequestParam(\n        required = false)\n        long id) { }", 1);
+        finds("other annotation and final", rule, file,
+                "void run(@RequestParam(required = false) @Min(0) final double score) { }", 1);
+        findsNothing("wrapper type", rule, file,
+                "public List<Item> items(@RequestParam(required = false) Integer page) { return null; }");
+        findsNothing("default value", rule, file,
+                "public List<Item> items(@RequestParam(defaultValue = \"0\") int page) { return null; }");
+        findsNothing("default value and not required", rule, file,
+                "void run(@RequestParam(required = false, defaultValue = \"0\") int page) { }");
+        findsNothing("required primitive", rule, file,
+                "void run(@RequestParam int page) { }");
+        finds("fully qualified annotation", rule, file,
+                "void run(@org.springframework.web.bind.annotation.RequestParam(required = false) char grade) { }", 1);
+        findsNothing("primitive array", rule, file,
+                "void run(@RequestParam(required = false) int[] pages) { }");
+        findsNothing("c-style array", rule, file,
+                "void run(@RequestParam(required = false) int pages[]) { }");
+        findsNothing("varargs", rule, file,
+                "void run(@RequestParam(required = false) int... pages) { }");
+        findsNothing("incomplete at end of file", rule, file,
+                "void run(@RequestParam(required = false) final");
+        findsNothing("comment", rule, file,
+                "// @RequestParam(required = false) int page");
+        findsNothing("text in a string", rule, file,
+                "String example = \"@RequestParam(required = false) int page\";");
+        same("skips test code", false, rule.checks("src/test/java/ItemControllerTest.java"));
+        same("checks controller files", true, rule.checks(file));
     }
 
     private static void systemOut() {
@@ -420,6 +519,16 @@ public class Tests {
         findsNothing("unnamed specific origins", rule, file,
                              "@CrossOrigin({\"https://a.example\", \"https://b.example\"})");
         findsNothing("comment", rule, file, "// @CrossOrigin");
+        findsNothing("any header from one origin", rule, file,
+                "@CrossOrigin(origins = \"https://example.com\", allowedHeaders = \"*\")");
+        findsNothing("origin over several lines", rule, file,
+                "@CrossOrigin(\n        origins = \"https://example.com\",\n        allowedHeaders = {\"*\"})");
+        findsNothing("origin from a property", rule, file, "@CrossOrigin(\"${app.origin}\")");
+        findsNothing("in a string", rule, file, "String text = \"@CrossOrigin is not effective\";");
+        finds("star over several lines", rule, file,
+                "@CrossOrigin(\n        origins = \"*\",\n        maxAge = 3600)", 1);
+        finds("only methods and age", rule, file,
+                "@CrossOrigin(methods = {RequestMethod.GET, RequestMethod.PUT}, maxAge = 3600)", 1);
         same("skips test java files", false, rule.checks("src/test/java/UserControllerTest.java"));
         }
 
@@ -436,6 +545,18 @@ public class Tests {
         findsNothing("comment", rule, file, "# spring.datasource.url=jdbc:mysql://db.example.com/app?useSSL=false");
         same("checks application yaml", true, rule.checks("src/main/resources/application.yml"));
         same("skips test config", false, rule.checks("src/test/resources/application.properties"));
+    }
+
+    private static void swaggerInProd() {
+        Rule rule = new SwaggerInProdRule();
+        String prod = "src/main/resources/application-prod.properties";
+        finds("swagger on in prod", rule, prod, "springdoc.swagger-ui.enabled=true", 1);
+        finds("production profile", rule, "src/main/resources/application-production.properties", "springdoc.swagger-ui.enabled = true", 1);
+        findsNothing("swagger off in prod", rule, prod, "springdoc.swagger-ui.enabled=false");
+        findsNothing("comment", rule, prod, "# springdoc.swagger-ui.enabled=true");
+        same("skips default settings", false, rule.checks("src/main/resources/application.properties"));
+        same("skips dev profile", false, rule.checks("src/main/resources/application-dev.properties"));
+        same("checks prod profile", true, rule.checks(prod));
     }
 
     private static void skipsBuildFolders() throws IOException {
@@ -480,6 +601,50 @@ public class Tests {
                     .toList();
             same("inline ignore skips marked lines",
                     List.of("Example.java:2", "application.properties:2"), reported);
+        } finally {
+            try (var paths = Files.walk(root)) {
+                for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) {
+                    Files.delete(path);
+                }
+            }
+        }
+    }
+
+    private static void fileIgnore() throws IOException {
+        Path root = Files.createTempDirectory("spring-check-ignore-file-");
+        try {
+            Path javaFile = root.resolve("Example.java");
+            String print = "System.out.println(\"Flagged\");\n";
+            String marker = "// spring-check:ignore-file\n";
+
+            // A file-wide marker also skips problems on preceding lines.
+            Files.writeString(javaFile, marker + print);
+            same("file ignore on line 1", List.of(), Main.check(javaFile));
+            Files.writeString(javaFile, print + "\n".repeat(8) + marker + print);
+            same("file ignore on line 10", List.of(), Main.check(javaFile));
+            Files.writeString(javaFile, print + "\n".repeat(9) + marker + print);
+            same("file ignore on line 11 does not apply", List.of(1, 12),
+                    Main.check(javaFile).stream().map(Problem::line).toList());
+
+            Files.writeString(javaFile, "\n".repeat(10) + print.stripTrailing()
+                    + " // spring-check:ignore-file\n");
+            same("late file marker is not an inline ignore", List.of(11),
+                    Main.check(javaFile).stream().map(Problem::line).toList());
+            Files.writeString(javaFile, "System.out.println(\"// spring-check:ignore-file\");\n" + print);
+            same("file marker in a string is not a directive", List.of(1, 2),
+                    Main.check(javaFile).stream().map(Problem::line).toList());
+
+            Path propsFile = root.resolve("application.properties");
+            Files.writeString(propsFile, "  # spring-check:ignore-file\napp.real.password=secret\n");
+            same("file ignore in properties", List.of(), Main.check(propsFile));
+            Path yamlFile = root.resolve("application.yml");
+            Files.writeString(yamlFile, "# spring-check:ignore-file\nserver.error.include-stacktrace: always\n");
+            same("file ignore in YAML", List.of(), Main.check(yamlFile));
+
+            Files.writeString(javaFile, print);
+            same("file ignore does not affect other files", List.of("Example.java:1"),
+                    Main.check(root).stream()
+                            .map(p -> Path.of(p.file()).getFileName() + ":" + p.line()).toList());
         } finally {
             try (var paths = Files.walk(root)) {
                 for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) {
@@ -649,9 +814,16 @@ public class Tests {
         same("leading ./ is removed", "src/A.java", SarifOutput.uri("./src/A.java", base));
         same("absolute path inside the folder", "src/A.java", SarifOutput.uri(base.resolve("src/A.java").toString(), base));
         same("backslashes become slashes", "src/A.java", SarifOutput.uri("src\\A.java", base));
-        String encoded = SarifOutput.uri("my dir/a \"b\" \u00e9.java", base);
-        same("spaces, quotes and non-ASCII are percent-encoded", "my%20dir/a%20%22b%22%20%C3%A9.java", encoded);
+        // A double quote cannot be part of a Windows filename, so Path.of rejects it there
+        // before the encoding can run. Spaces, #, % and non-ASCII exercise the encoding on
+        // every platform; the quote case only runs where the filesystem allows it.
+        String encoded = SarifOutput.uri("my dir/a #b % \u00e9.java", base);
+        same("spaces, # % and non-ASCII are percent-encoded", "my%20dir/a%20%23b%20%25%20%C3%A9.java", encoded);
         same("encoded uri is a valid URI", encoded, URI.create(encoded).toString());
+        if (!System.getProperty("os.name").startsWith("Windows")) {
+            same("quotes are percent-encoded", "my%20dir/a%20%22b%22%20%C3%A9.java",
+                    SarifOutput.uri("my dir/a \"b\" \u00e9.java", base));
+        }
         same("path outside the folder keeps ..", "../other/A.java",
                 SarifOutput.uri(base.resolve("../other/A.java").toString(), base));
     }
@@ -718,7 +890,7 @@ public class Tests {
             System.setOut(original);
         }
         same("version prints one line and scans nothing, even with other arguments",
-                "spring-check 0.3.0\nspring-check 0.3.0\nspring-check 0.3.0\n",
+                "spring-check 0.4.0\nspring-check 0.4.0\nspring-check 0.4.0\n",
                 captured.toString().replace("\r\n", "\n"));
     }
 
@@ -856,7 +1028,29 @@ public class Tests {
         same("skips java", false, rule.checks("src/main/java/Application.java"));
     }
 
-private static void debugLogging() {
+    private static void healthDetails() {
+        Rule rule = new HealthDetailsRule();
+        String file = "src/main/resources/application.properties";
+        finds("health details always", rule, file,
+                "management.endpoint.health.show-details=always", 1);
+        finds("health details always in nested yaml", rule, "application.yml",
+                "management:\n  endpoint:\n    health:\n      show-details: always", 4);
+        finds("health details on one yaml line", rule, "application-prod.yaml",
+                "show-details: \"always\" # todo", 1);
+        findsNothing("health details when authorized", rule, file,
+                "management.endpoint.health.show-details=when-authorized");
+        findsNothing("health details never", rule, file,
+                "management.endpoint.health.show-details=never");
+        findsNothing("health details when authorized in yaml", rule, "application.yml",
+                "      show-details: when-authorized");
+        findsNothing("commented health details", rule, file,
+                "#management.endpoint.health.show-details=always");
+        same("checks yaml", true, rule.checks("src/main/resources/application.yaml"));
+        same("skips test settings", false, rule.checks("src/test/resources/application.properties"));
+        same("skips java", false, rule.checks("src/main/java/Application.java"));
+    }
+
+    private static void debugLogging() {
         Rule rule = new DebugLoggingRule();
         String file = "src/main/resources/application.properties";
         finds("root debug", rule, file, "logging.level.root=DEBUG", 1);
@@ -920,6 +1114,16 @@ private static void debugLogging() {
                 "    private final ObjectMapper mapper = new ObjectMapper();");
         findsNothing("injected bean", rule, file,
                 "    public OrderService(ObjectMapper mapper) {\n        this.mapper = mapper;\n    }");
+        findsNothing("bean method", rule, file,
+                "    @Bean\n    public ObjectMapper objectMapper() {\n        ObjectMapper mapper = new ObjectMapper();\n        return mapper;\n    }");
+        findsNothing("bean method with another annotation", rule, file,
+                "    @Bean\n    @Primary\n    ObjectMapper objectMapper() {\n        if (pretty) {\n            return new ObjectMapper();\n        }\n    }");
+        findsNothing("constructor", rule, file,
+                "    public OrderService(OrderRepository orders) {\n        this.orders = orders;\n        this.mapper = new ObjectMapper();\n    }");
+        finds("method after a bean method", rule, file,
+                "    @Bean\n    Clock clock() {\n        return Clock.systemUTC();\n    }\n\n    Order read(String json) {\n        return new ObjectMapper().readValue(json, Order.class);\n    }", 7);
+        finds("in a try block", rule, file,
+                "    public Order read(String json) {\n        try {\n            return new ObjectMapper().readValue(json, Order.class);\n        } catch (IOException e) {\n        }\n    }", 3);
         findsNothing("comment", rule, file, "        // new ObjectMapper() would be slow here");
         findsNothing("string", rule, file, "        String note = \"new ObjectMapper()\";");
         same("checks java", true, rule.checks(file));
@@ -1127,6 +1331,14 @@ private static void debugLogging() {
         same("skips test files", false, rule.checks("src/test/java/AppConfigTest.java"));
     }
 
+    private static void missingFolder() throws IOException {
+        Path folder = Files.createTempDirectory("spring-check");
+        Path missing = folder.resolve("missing");
+        same("missing folder", "spring-check: " + missing + " does not exist", Main.validatePath(missing));
+        same("existing folder", true, Main.validatePath(folder) == null);
+        Files.delete(folder);
+    }
+
     private static void autowiredStatic() {
         Rule rule = new AutowiredStaticRule();
         String file = "src/main/java/Service.java";
@@ -1183,6 +1395,14 @@ private static void debugLogging() {
         finds("secret variable", rule, file, "log.warn(\"key {}\", secretKey);", 1);
         finds("getter", rule, file, "LOG.error(\"bad login {}\", user.getPassword());", 1);
         findsNothing("no secret argument", rule, file, "log.info(\"Login for {}\", user);");
+        findsNothing("secret id", rule, file, "log.trace(\"Executing deleteSecret [{}]\", secretId);");
+        findsNothing("name of a token cookie", rule, file,
+                "log.debug(\"created cookie '{}'\", accessTokenCookie.getName());");
+        findsNothing("token counter", rule, file,
+                "log.info(\"Total tokens spent: {}\", totalTokenCounter.get());");
+        finds("plain token", rule, file, "log.info(\"token {}\", token);", 1);
+        finds("token getter", rule, file, "log.info(\"Access token: {}\", request.getAccessToken());", 1);
+        finds("name and value", rule, file, "log.debug(\"{}={}\", token.getName(), token.getValue());", 1);
         findsNothing("word only in the message", rule, file,
                 "log.warn(\"Password reset requested for {}\", user);");
         findsNothing("comment", rule, file, "// log.info(\"password {}\", password);");
@@ -1190,7 +1410,8 @@ private static void debugLogging() {
         same("skips test java files", false, rule.checks("src/test/java/LoginServiceTest.java"));
         same("checks service files", true, rule.checks(file));
     }
-       private static void headersDisabled() {
+  
+    private static void headersDisabled() {
         Rule rule = new HeadersDisabledRule();
         String file = "src/main/java/SecurityConfig.java";
         same("headers disabled rule name", "headers-disabled", rule.name());
@@ -1207,5 +1428,89 @@ private static void debugLogging() {
         findsNothing("in a string", rule, file, "String s = \"http.headers().disable();\";");
         same("checks production java", true, rule.checks(file));
         same("skips test files", false, rule.checks("src/test/java/SecurityConfigTest.java"));
+       }
+    private static void csrfDisabled() {
+        Rule rule = new CsrfDisabledRule();
+        String file = "src/main/java/SecurityConfig.java";
+        finds("csrf().disable()", rule, file, "http.csrf().disable();", 1);
+        finds("lambda disable", rule, file, "http.csrf(csrf -> csrf.disable());", 1);
+        finds("method reference disable", rule, file,
+                "http.csrf(AbstractHttpConfigurer::disable);", 1);
+        findsNothing("withDefaults", rule, file, "http.csrf(Customizer.withDefaults());");
+        findsNothing("comment", rule, file, "// http.csrf().disable();");
+        findsNothing("in a string", rule, file, "String s = \"http.csrf().disable()\";");
+        same("skips test java files", false, rule.checks("src/test/java/SecurityConfigTest.java"));
+        same("checks main java files", true, rule.checks(file));
+    }
+
+    private static void readOnlyWrite() {
+    Rule rule = new ReadOnlyWriteRule();
+    String file = "src/main/java/OrderService.java";
+
+    finds("read-only save", rule, file,
+            "@Transactional(readOnly = true)\npublic void saveOrder() {}", 1);
+
+    finds("read-only update", rule, file,
+            "@Transactional(readOnly = true)\npublic void updateOrder() {}", 1);
+
+    finds("read-only delete", rule, file,
+            "@Transactional(readOnly = true)\npublic void deleteOrder() {}", 1);
+
+    finds("read-only create", rule, file,
+            "@Transactional(readOnly = true)\npublic void createOrder() {}", 1);
+
+    finds("read-only insert", rule, file,
+            "@Transactional(readOnly = true)\npublic void insertOrder() {}", 1);
+
+    finds("read-only remove", rule, file,
+            "@Transactional(readOnly = true)\npublic void removeOrder() {}", 1);
+
+    finds("same line annotation", rule, file,
+            "@Transactional(readOnly=true) public void saveOrder() {}", 1);
+
+    finds("additional annotation arguments", rule, file,
+            "@Transactional(timeout = 10, readOnly = true)\npublic void saveOrder() {}", 1);
+
+    finds("additional annotation", rule, file,
+            "@Transactional(readOnly = true)\n@Override\npublic void saveOrder() {}", 1);
+
+    findsNothing("read-only find", rule, file,
+            "@Transactional(readOnly = true)\npublic Order findOrder() {}");
+
+    findsNothing("normal transaction", rule, file,
+            "@Transactional\npublic void saveOrder() {}");
+
+    findsNothing("read-only false", rule, file,
+            "@Transactional(readOnly = false)\npublic void saveOrder() {}");
+
+    findsNothing("without annotation", rule, file,
+            "public void saveOrder() {}");
+
+    findsNothing("write word not at beginning", rule, file,
+            "@Transactional(readOnly = true)\npublic void findAndSave() {}");
+
+    findsNothing("commented annotation", rule, file,
+            "// @Transactional(readOnly = true)\npublic void saveOrder() {}");
+}
+
+    private static void optionalField() {
+        Rule rule = new OptionalFieldRule();
+        String file = "src/main/java/User.java";
+        finds("optional field", rule, file, "private Optional<String> nickname;", 1);
+        finds("optional field with value", rule, file,
+                "private static final Optional<String> EMPTY = Optional.empty();", 1);
+        finds("optional parameter", rule, file,
+                "public void update(Optional<String> nickname) { }", 1);
+        finds("parameter among others", rule, file,
+                "void update(long id, Optional<Map<String, Integer>> tags, int n) { }", 1);
+        finds("parameter on its own line", rule, file, "void update(long id,\n        Optional<String> nickname,\n        int n) { }", 2);
+        findsNothing("optional return type", rule, file, "public Optional<User> findUser(long id) { return null; }");
+        findsNothing("plain field", rule, file, "private String nickname;");
+        findsNothing("local variable", rule, file, "Optional<User> user = repository.find(id);");
+        findsNothing("final local variable", rule, file, "final Optional<User> user = repository.find(id);");
+        findsNothing("private optional return type", rule, file, "private Optional<User> find(long id) { return null; }");
+        findsNothing("comment", rule, file, "// private Optional<String> nickname;");
+        same("skips test java files", false, rule.checks("src/test/java/UserTest.java"));
+        same("checks main java files", true, rule.checks(file));
     }
 }

@@ -10,12 +10,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 public class Main {
-    static final String VERSION = "0.3.0";
+    static final String VERSION = "0.4.0";
     private static final Set<String> SKIP = Set.of(".git", "target", "build", "node_modules", "out");
     private static final String IGNORE_MARKER = "spring-check:ignore";
+    private static final String IGNORE_FILE_MARKER = IGNORE_MARKER + "-file";
+    private static final Pattern INLINE_IGNORE = Pattern.compile(IGNORE_MARKER + "(?!-file)");
     private static final Set<String> FORMATS = Set.of("text", "json", "sarif");
     private static final String USAGE = "Usage: java -cp out springcheck.Main [--format text|json|sarif] [--list-rules] [--version] [folder]";
 
@@ -59,7 +62,14 @@ public class Main {
             return;
         }
 
-        List<Problem> problems = checkOrExit(Path.of(arguments.folder()));
+        Path root = Path.of(arguments.folder());
+        String pathError = validatePath(root);
+        if (pathError != null) {
+            System.err.println(pathError);
+            System.exit(2);
+            return;
+        }
+        List<Problem> problems = checkOrExit(root);
         // Json and SARIF keep stdout for the document alone, so the counts and the summary go to stderr.
         PrintStream summary = "text".equals(format) ? System.out : System.err;
         if ("json".equals(format)) {
@@ -77,6 +87,11 @@ public class Main {
         if (!problems.isEmpty()) {
             System.exit(1);
         }
+    }
+
+    /** The message to print when the path cannot be checked, or null when it exists. */
+    static String validatePath(Path path) {
+        return Files.exists(path) ? null : "spring-check: " + path + " does not exist";
     }
 
     /** Reads the options in any order. A bad option throws IllegalArgumentException with a message. */
@@ -166,6 +181,9 @@ public class Main {
         }
         String text = new String(Files.readAllBytes(file), StandardCharsets.UTF_8);
         List<String> lines = text.lines().toList();
+        if (isFileIgnored(name, lines)) {
+            return List.of();
+        }
         List<Problem> problems = new ArrayList<>();
         for (Rule rule : matchingRules) {
             for (Problem problem : rule.run(name, lines)) {
@@ -177,10 +195,17 @@ public class Main {
         return problems;
     }
 
+    private static boolean isFileIgnored(String name, List<String> lines) {
+        String comment = name.endsWith(".java") ? "//" : "#";
+        return lines.stream().limit(10).map(String::strip)
+                .anyMatch(line -> line.startsWith(comment)
+                        && line.substring(comment.length()).strip().equals(IGNORE_FILE_MARKER));
+    }
+
     private static boolean isIgnored(List<String> lines, int lineNumber) {
         return lineNumber >= 1
                 && lineNumber <= lines.size()
-                && lines.get(lineNumber - 1).contains(IGNORE_MARKER);
+                && INLINE_IGNORE.matcher(lines.get(lineNumber - 1)).find();
     }
 
     private static boolean skipped(Path root, Path file) {
