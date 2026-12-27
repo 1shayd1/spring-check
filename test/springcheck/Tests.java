@@ -191,6 +191,18 @@ public class Tests {
         findsNothing("validated before request body", rule, file, "public User save(@Validated @RequestBody User user) {");
         findsNothing("valid on previous line", rule, file, "public User save(\n    @Valid\n    @RequestBody User user) {");
         findsNothing("commented line", rule, file, "// public User save(@RequestBody User user) {");
+        // Request body types that don't need cascading validation
+        finds("DTO without valid", rule, file, "public User create(@RequestBody UserRequest request) {", 1);
+        findsNothing("String request body", rule, file, "public String exchange(@RequestBody String query) {");
+        findsNothing("byte array request body", rule, file, "public void upload(@RequestBody byte[] data) {");
+        findsNothing("JsonNode request body", rule, file, "public void patch(@RequestBody JsonNode patch) {");
+        findsNothing("ObjectNode request body", rule, file, "public void patch(@RequestBody ObjectNode patch) {");
+        findsNothing("Map request body", rule, file, "public void raw(@RequestBody Map<String, Object> body) {");
+        // Annotation between @RequestBody and parameter type
+        findsNothing("String request body with NotNull", rule, file, "public String exchange(@RequestBody @NotNull String query) {");
+        findsNothing("fully qualified String request body", rule, file, "public String exchange(@RequestBody java.lang.String query) {");
+        findsNothing("fully qualified JsonNode request body", rule, file, "public void patch(@RequestBody com.fasterxml.jackson.databind.JsonNode patch) {");
+        findsNothing("fully qualified Map request body", rule, file, "public void raw(@RequestBody java.util.Map<String, Object> body) {");
     }
 
     private static void requestMappingAnyMethod() {
