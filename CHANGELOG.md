@@ -4,6 +4,8 @@ All notable changes to Spring Check are listed here. The project uses [semantic 
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-27
+
 ### Fixed
 
 - A very long string in a `.java` file, such as an image as text, stopped the whole check with a `StackOverflowError`.
@@ -85,7 +87,8 @@ All notable changes to Spring Check are listed here. The project uses [semantic 
 
 First release, with the `hardcoded-secret`, `field-injection`, `private-transactional`, `system-out` and `empty-catch` rules, and a GitHub Action.
 
-[Unreleased]: https://github.com/Siddardha-CH/spring-check/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/Siddardha-CH/spring-check/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/Siddardha-CH/spring-check/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/Siddardha-CH/spring-check/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Siddardha-CH/spring-check/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Siddardha-CH/spring-check/compare/v0.1.0...v0.2.0
