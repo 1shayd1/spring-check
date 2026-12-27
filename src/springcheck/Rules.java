@@ -27,6 +27,7 @@ public class Rules {
                 new EagerCollectionRule(),
                 new ObjectMapperInMethodRule(),
                 new OpenInViewRule(),
+                new CircularReferencesRule(),
                 new DatabaseWithoutSslRule(),
                 new DebugLoggingRule(),
                 new DataOnEntityRule(),
