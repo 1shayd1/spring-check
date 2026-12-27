@@ -1493,4 +1493,23 @@ public class Tests {
         same("skips test java files", false, rule.checks("src/test/java/UserTest.java"));
         same("checks main java files", true, rule.checks(file));
     }
+
+        private static void weakBcrypt() {
+        Rule rule = new WeakBcryptRule();
+        String file = "src/main/java/SecurityConfig.java";
+        same("weak bcrypt rule name", "weak-bcrypt", rule.name());
+        finds("strength 4", rule, file, "new BCryptPasswordEncoder(4);", 1);
+        finds("version and strength 8", rule, file, "new BCryptPasswordEncoder(BCryptVersion.$2B, 8);", 1);
+        finds("strength 9", rule, file, "new BCryptPasswordEncoder(9);", 1);
+        findsNothing("default constructor", rule, file, "new BCryptPasswordEncoder();");
+        findsNothing("strength 10", rule, file, "new BCryptPasswordEncoder(10);");
+        findsNothing("strength 12", rule, file, "new BCryptPasswordEncoder(12);");
+        findsNothing("variable strength", rule, file, "new BCryptPasswordEncoder(strength);");
+        findsNothing("default sentinel -1", rule, file, "new BCryptPasswordEncoder(-1);");
+        findsNothing("commented out", rule, file, "// new BCryptPasswordEncoder(4);");
+        findsNothing("in a string", rule, file, "String s = \"new BCryptPasswordEncoder(4);\";");
+        same("checks production java", true, rule.checks(file));
+        same("skips test files", false, rule.checks("src/test/java/SecurityConfigTest.java"));
+    }
+
 }

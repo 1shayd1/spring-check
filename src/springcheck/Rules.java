@@ -49,6 +49,7 @@ public class Rules {
                 new CsrfDisabledRule(),
                 new OptionalFieldRule(),
                 new FinalTransactionalRule(),
-                new ReadOnlyWriteRule());
+                new ReadOnlyWriteRule(),
+                new WeakBcryptRule());
     }
 }
