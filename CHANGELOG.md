@@ -7,6 +7,7 @@ All notable changes to Spring Check are listed here. The project uses [semantic 
 ### Fixed
 
 - A very long string in a `.java` file, such as an image as text, stopped the whole check with a `StackOverflowError`.
+- `transactional-self-call` no longer reports a call made from inside another `@Transactional` method, where it already runs in that transaction, unless the called method asks for `REQUIRES_NEW`, `NESTED` or `NOT_SUPPORTED`.
 - `optional-primitive-param` no longer reports a primitive `boolean`, because Spring uses `false` when it is missing.
 - `object-mapper-in-method` no longer reports `@Bean` methods and constructors, which create the mapper only once.
 - `open-cors` no longer reports `allowedHeaders = "*"` next to a named origin, an origin from a property, or `@CrossOrigin` in a string. It now also reads an annotation split over several lines.
