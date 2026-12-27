@@ -676,6 +676,72 @@ int parseCount(String value) {
 }
 ```
 
+## eager-collection
+
+Explicitly fetching a collection eagerly loads it whenever the entity is
+loaded, even when the caller does not need it. Prefer lazy collections
+and fetch them explicitly for the use cases that need them.
+
+These examples assume Jakarta Persistence and `java.util.List` /
+`java.util.ArrayList` imports, plus an existing `OrderLine` entity.
+
+**Before**
+
+```java
+@OneToMany(fetch = FetchType.EAGER)
+private List<OrderLine> lines = new ArrayList<>();
+```
+
+**After**
+
+```java
+@OneToMany(fetch = FetchType.LAZY)
+private List<OrderLine> lines = new ArrayList<>();
+```
+
+For a use case that needs the lines, fetch them deliberately with a fetch
+join or entity graph within the appropriate transaction.
+
+## data-on-entity
+
+Lombok's `@Data` generates `equals`, `hashCode` and `toString` from
+entity fields; including associations can load lazy collections or recurse
+through bidirectional relationships. Use the narrower `@Getter` and
+`@Setter` annotations instead.
+
+These examples assume Jakarta Persistence, Lombok and the same
+collection imports, plus an existing `OrderLine` entity.
+
+**Before**
+
+```java
+@Entity
+@Data
+public class CustomerOrder {
+    @Id
+    private Long id;
+    @OneToMany
+    private List<OrderLine> lines = new ArrayList<>();
+}
+```
+
+**After**
+
+```java
+@Entity
+@Getter
+@Setter
+public class CustomerOrder {
+    @Id
+    private Long id;
+    @OneToMany
+    private List<OrderLine> lines = new ArrayList<>();
+}
+```
+
+Choose any custom equality or string representation deliberately for the
+entity's identity and lifecycle; avoid traversing lazy associations.
+
 ## debug-logging
 
 Setting the root logger to `DEBUG` or `TRACE` increases logging verbosity
