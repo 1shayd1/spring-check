@@ -19,6 +19,7 @@ It is plain Java with no libraries, and it needs no API key. Your code is never 
 | [`missing-valid`](docs/rules.md#missing-valid) | `@RequestBody` without `@Valid` or `@Validated`, so validation annotations are skipped |
 | [`request-mapping-any-method`](docs/rules.md#request-mapping-any-method) | `@RequestMapping` on a method without `method`, which accepts GET, POST, DELETE and the rest |
 | [`system-out`](docs/rules.md#system-out) | `System.out.println` instead of a logger |
+| [`enable-web-mvc`](docs/rules.md#enable-web-mvc) | `@EnableWebMvc` takes over Spring Boot MVC auto-configuration; keep `WebMvcConfigurer` without the annotation to customize MVC |
 | [`open-requests`](docs/rules.md#open-requests) | `.anyRequest().permitAll()` leaving unmatched endpoints open to everyone |
 | [`empty-catch`](docs/rules.md#empty-catch) | An empty catch block that silently ignores an exception |
 | `catch-throwable` | `catch (Throwable t)`, which also catches `OutOfMemoryError` and `StackOverflowError` |
