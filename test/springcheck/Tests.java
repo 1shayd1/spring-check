@@ -28,6 +28,7 @@ public class Tests {
         swaggerInProd();
         skipsBuildFolders();
         inlineIgnore();
+        fileIgnore();
         projectConfig();
         output();
         jsonOutput();
@@ -533,6 +534,50 @@ public class Tests {
                     .toList();
             same("inline ignore skips marked lines",
                     List.of("Example.java:2", "application.properties:2"), reported);
+        } finally {
+            try (var paths = Files.walk(root)) {
+                for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) {
+                    Files.delete(path);
+                }
+            }
+        }
+    }
+
+    private static void fileIgnore() throws IOException {
+        Path root = Files.createTempDirectory("spring-check-ignore-file-");
+        try {
+            Path javaFile = root.resolve("Example.java");
+            String print = "System.out.println(\"Flagged\");\n";
+            String marker = "// spring-check:ignore-file\n";
+
+            // A file-wide marker also skips problems on preceding lines.
+            Files.writeString(javaFile, marker + print);
+            same("file ignore on line 1", List.of(), Main.check(javaFile));
+            Files.writeString(javaFile, print + "\n".repeat(8) + marker + print);
+            same("file ignore on line 10", List.of(), Main.check(javaFile));
+            Files.writeString(javaFile, print + "\n".repeat(9) + marker + print);
+            same("file ignore on line 11 does not apply", List.of(1, 12),
+                    Main.check(javaFile).stream().map(Problem::line).toList());
+
+            Files.writeString(javaFile, "\n".repeat(10) + print.stripTrailing()
+                    + " // spring-check:ignore-file\n");
+            same("late file marker is not an inline ignore", List.of(11),
+                    Main.check(javaFile).stream().map(Problem::line).toList());
+            Files.writeString(javaFile, "System.out.println(\"// spring-check:ignore-file\");\n" + print);
+            same("file marker in a string is not a directive", List.of(1, 2),
+                    Main.check(javaFile).stream().map(Problem::line).toList());
+
+            Path propsFile = root.resolve("application.properties");
+            Files.writeString(propsFile, "  # spring-check:ignore-file\napp.real.password=secret\n");
+            same("file ignore in properties", List.of(), Main.check(propsFile));
+            Path yamlFile = root.resolve("application.yml");
+            Files.writeString(yamlFile, "# spring-check:ignore-file\nserver.error.include-stacktrace: always\n");
+            same("file ignore in YAML", List.of(), Main.check(yamlFile));
+
+            Files.writeString(javaFile, print);
+            same("file ignore does not affect other files", List.of("Example.java:1"),
+                    Main.check(root).stream()
+                            .map(p -> Path.of(p.file()).getFileName() + ":" + p.line()).toList());
         } finally {
             try (var paths = Files.walk(root)) {
                 for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) {

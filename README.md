@@ -188,6 +188,22 @@ System.out.println("Starting"); // spring-check:ignore
 app.demo.password=demo # spring-check:ignore
 ```
 
+To ignore a whole file, put a standalone `spring-check:ignore-file` comment on one
+of its first ten lines (including blank lines). No rules report problems in that
+file; other files are still checked. For Java:
+
+```java
+// spring-check:ignore-file
+```
+
+For properties and YAML:
+
+```properties
+# spring-check:ignore-file
+```
+
+A marker after line 10 has no effect.
+
 ## Turning rules off for a project
 
 To turn rules off for a whole project, add a file named `.spring-check` in the folder you check:
