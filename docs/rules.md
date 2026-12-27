@@ -390,7 +390,7 @@ Keep the console for local development only, and turn it off in every profile th
 @CrossOrigin(origins = "https://example.com")
 ```
 
-This rule checks `.java` files. An annotation split over several lines is not checked yet.
+This rule checks `.java` files. Other arguments, such as `allowedHeaders = "*"`, are fine next to a named origin.
 
 ## actuator-show-values
 
@@ -510,6 +510,8 @@ public List<Item> items(@RequestParam(defaultValue = "0") int page) { ... }
 
 Use the wrapper type, or add a `defaultValue` so a missing parameter has a
 value to use.
+
+A primitive `boolean` is not reported, because Spring uses `false` when it is missing.
 
 ## health-details
 
