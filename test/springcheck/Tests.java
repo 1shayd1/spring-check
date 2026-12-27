@@ -776,9 +776,16 @@ public class Tests {
         same("leading ./ is removed", "src/A.java", SarifOutput.uri("./src/A.java", base));
         same("absolute path inside the folder", "src/A.java", SarifOutput.uri(base.resolve("src/A.java").toString(), base));
         same("backslashes become slashes", "src/A.java", SarifOutput.uri("src\\A.java", base));
-        String encoded = SarifOutput.uri("my dir/a \"b\" \u00e9.java", base);
-        same("spaces, quotes and non-ASCII are percent-encoded", "my%20dir/a%20%22b%22%20%C3%A9.java", encoded);
+        // A double quote cannot be part of a Windows filename, so Path.of rejects it there
+        // before the encoding can run. Spaces, #, % and non-ASCII exercise the encoding on
+        // every platform; the quote case only runs where the filesystem allows it.
+        String encoded = SarifOutput.uri("my dir/a #b % \u00e9.java", base);
+        same("spaces, # % and non-ASCII are percent-encoded", "my%20dir/a%20%23b%20%25%20%C3%A9.java", encoded);
         same("encoded uri is a valid URI", encoded, URI.create(encoded).toString());
+        if (!System.getProperty("os.name").startsWith("Windows")) {
+            same("quotes are percent-encoded", "my%20dir/a%20%22b%22%20%C3%A9.java",
+                    SarifOutput.uri("my dir/a \"b\" \u00e9.java", base));
+        }
         same("path outside the folder keeps ..", "../other/A.java",
                 SarifOutput.uri(base.resolve("../other/A.java").toString(), base));
     }
