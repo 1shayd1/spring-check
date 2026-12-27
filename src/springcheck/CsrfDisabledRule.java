@@ -14,7 +14,7 @@ public class CsrfDisabledRule implements Rule {
                     + "|\\.csrf\\s*\\(\\s*\\w+\\s*->\\s*\\w+\\.disable\\s*\\(\\s*\\)\\s*\\)"
                     + "|\\.csrf\\s*\\(\\s*[\\w.]+\\s*::\\s*disable\\s*\\)");
     // Characters are matched too, so that '"' does not look like the start of a string.
-    private static final Pattern TEXT = Pattern.compile("\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])+'");
+    private static final Pattern TEXT = Pattern.compile("\"(?:\\\\.|[^\"\\\\])*+\"|'(?:\\\\.|[^'\\\\])++'");
     private static final Pattern COMMENT = Pattern.compile("//.*|/\\*.*?(?:\\*/|$)");
 
     @Override

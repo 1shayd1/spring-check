@@ -10,7 +10,7 @@ public class ExceptionWithoutCauseRule implements Rule {
             "\\bthrow\\s+new\\s+(?:" + ID + "\\.)*" + ID + "\\s*\\(\\s*"
                     + ID + "\\s*\\.\\s*getMessage\\s*\\(\\s*\\)\\s*\\)");
     // Characters are matched too, so that '"' does not look like the start of a string.
-    private static final Pattern TEXT = Pattern.compile("\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])+'");
+    private static final Pattern TEXT = Pattern.compile("\"(?:\\\\.|[^\"\\\\])*+\"|'(?:\\\\.|[^'\\\\])++'");
     private static final Pattern COMMENT = Pattern.compile("//.*|/\\*.*?(?:\\*/|$)");
 
     @Override

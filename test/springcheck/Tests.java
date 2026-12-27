@@ -42,6 +42,7 @@ public class Tests {
         plainTextPasswords();
         listRules();
         readmeListsEveryRule();
+        longStrings();
         errorStacktrace();
         printStackTrace();
         exceptionWithoutCause();
@@ -357,13 +358,31 @@ public class Tests {
         same("checks service files", true, rule.checks(file));
     }
 
+    /** A very long string, such as an image as text, once stopped the whole check with a StackOverflowError. */
+    private static void longStrings() {
+        String text = "x".repeat(100_000);
+        List<String> code = List.of("class Images {", "    String icon = \"" + text + "\";", "}");
+        for (Rule rule : Rules.all()) {
+            boolean finished = true;
+            try {
+                rule.run("src/main/java/Images.java", code);
+                rule.run("src/main/resources/application.yml", List.of("icon: \"" + text + "\""));
+            } catch (StackOverflowError error) {
+                finished = false;
+            }
+            same("long string in " + rule.name(), true, finished);
+        }
+    }
+
     private static void optionalPrimitiveParam() {
         Rule rule = new OptionalPrimitiveParamRule();
         String file = "src/main/java/ItemController.java";
         finds("optional int", rule, file,
                 "public List<Item> items(@RequestParam(required = false) int page) { return null; }", 1);
-        finds("optional boolean with name", rule, file,
-                "void run(@RequestParam(value = \"flag\", required=false) boolean flag) { }", 1);
+        finds("optional long with name", rule, file,
+                "void run(@RequestParam(value = \"id\", required=false) long id) { }", 1);
+        findsNothing("boolean, which Spring sets to false", rule, file,
+                "void run(@RequestParam(required = false) boolean flag) { }");
         finds("annotation over lines", rule, file,
                 "void run(@RequestParam(\n        required = false)\n        long id) { }", 1);
         finds("other annotation and final", rule, file,
@@ -462,6 +481,16 @@ public class Tests {
         findsNothing("unnamed specific origins", rule, file,
                              "@CrossOrigin({\"https://a.example\", \"https://b.example\"})");
         findsNothing("comment", rule, file, "// @CrossOrigin");
+        findsNothing("any header from one origin", rule, file,
+                "@CrossOrigin(origins = \"https://example.com\", allowedHeaders = \"*\")");
+        findsNothing("origin over several lines", rule, file,
+                "@CrossOrigin(\n        origins = \"https://example.com\",\n        allowedHeaders = {\"*\"})");
+        findsNothing("origin from a property", rule, file, "@CrossOrigin(\"${app.origin}\")");
+        findsNothing("in a string", rule, file, "String text = \"@CrossOrigin is not effective\";");
+        finds("star over several lines", rule, file,
+                "@CrossOrigin(\n        origins = \"*\",\n        maxAge = 3600)", 1);
+        finds("only methods and age", rule, file,
+                "@CrossOrigin(methods = {RequestMethod.GET, RequestMethod.PUT}, maxAge = 3600)", 1);
         same("skips test java files", false, rule.checks("src/test/java/UserControllerTest.java"));
         }
 
@@ -1040,6 +1069,16 @@ public class Tests {
                 "    private final ObjectMapper mapper = new ObjectMapper();");
         findsNothing("injected bean", rule, file,
                 "    public OrderService(ObjectMapper mapper) {\n        this.mapper = mapper;\n    }");
+        findsNothing("bean method", rule, file,
+                "    @Bean\n    public ObjectMapper objectMapper() {\n        ObjectMapper mapper = new ObjectMapper();\n        return mapper;\n    }");
+        findsNothing("bean method with another annotation", rule, file,
+                "    @Bean\n    @Primary\n    ObjectMapper objectMapper() {\n        if (pretty) {\n            return new ObjectMapper();\n        }\n    }");
+        findsNothing("constructor", rule, file,
+                "    public OrderService(OrderRepository orders) {\n        this.orders = orders;\n        this.mapper = new ObjectMapper();\n    }");
+        finds("method after a bean method", rule, file,
+                "    @Bean\n    Clock clock() {\n        return Clock.systemUTC();\n    }\n\n    Order read(String json) {\n        return new ObjectMapper().readValue(json, Order.class);\n    }", 7);
+        finds("in a try block", rule, file,
+                "    public Order read(String json) {\n        try {\n            return new ObjectMapper().readValue(json, Order.class);\n        } catch (IOException e) {\n        }\n    }", 3);
         findsNothing("comment", rule, file, "        // new ObjectMapper() would be slow here");
         findsNothing("string", rule, file, "        String note = \"new ObjectMapper()\";");
         same("checks java", true, rule.checks(file));

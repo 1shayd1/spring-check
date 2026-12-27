@@ -10,7 +10,7 @@ public class WeakHashRule implements Rule {
             "\\bMessageDigest\\.getInstance\\s*\\(\\s*\"(?:MD5|SHA-?1)\"\\s*[,)]",
             Pattern.CASE_INSENSITIVE);
     private static final Pattern STRING_OR_COMMENT = Pattern.compile(
-            "(\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])+')|//.*|/\\*.*?(?:\\*/|$)");
+            "(\"(?:\\\\.|[^\"\\\\])*+\"|'(?:\\\\.|[^'\\\\])++')|//.*|/\\*.*?(?:\\*/|$)");
 
     @Override
     public String name() {
