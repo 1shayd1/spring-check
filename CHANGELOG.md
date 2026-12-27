@@ -6,6 +6,7 @@ All notable changes to Spring Check are listed here. The project uses [semantic 
 
 ### Fixed
 
+- `secret-in-log` no longer reports names, ids, types and counts of a secret, such as `secretId`, `accessTokenCookie.getName()` or `totalTokenCounter`. A line that also logs the value is still reported.
 - A very long string in a `.java` file, such as an image as text, stopped the whole check with a `StackOverflowError`.
 - The SARIF output test no longer uses a filename with a double quote on Windows, where such a path cannot be constructed, so the test suite runs there.
 - `optional-primitive-param` no longer reports a primitive `boolean`, because Spring uses `false` when it is missing.

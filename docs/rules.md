@@ -597,3 +597,21 @@ public final void transfer(Account from, Account to) { ... }
 @Transactional
 public void transfer(Account from, Account to) { ... }
 ```
+
+## secret-in-log
+
+A password, secret or token passed to a log call ends up in log files, which more people can read than the code. Leave the value out.
+
+Names that only identify or count a secret are not reported: a name ending in `Id`, `Ids`, `Name`, `Type`, `Count` or `Counter`, or a variable followed by `.getName()` or `.getId()`. A line that also logs the value, such as `token.getValue()`, is still reported.
+
+**Before**
+
+```java
+log.info("Access token: {}", request.getAccessToken());
+```
+
+**After**
+
+```java
+log.info("Access token received for client {}", clientId);
+```
