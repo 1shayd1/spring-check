@@ -845,7 +845,7 @@ public class Tests {
             System.setOut(original);
         }
         same("version prints one line and scans nothing, even with other arguments",
-                "spring-check 0.4.0\nspring-check 0.4.0\nspring-check 0.4.0\n",
+                "spring-check 0.4.1\nspring-check 0.4.1\nspring-check 0.4.1\n",
                 captured.toString().replace("\r\n", "\n"));
     }
 
