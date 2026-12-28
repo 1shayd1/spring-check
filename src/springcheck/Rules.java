@@ -46,12 +46,14 @@ public class Rules {
                 new OpenCorsRule(),
                 new AutowiredStaticRule(),
                 new SwaggerInProdRule(),
+                new ProfileInProfileFileRule(),
                 new OptionalPrimitiveParamRule(),
                 new HealthDetailsRule(),
                 new CsrfDisabledRule(),
                 new OptionalFieldRule(),
                 new FinalTransactionalRule(),
                 new ReadOnlyWriteRule(),
+                new TlsChecksOffRule(),
                 new InsecureRandomRule());
     }
 }
