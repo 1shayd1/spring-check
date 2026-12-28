@@ -53,6 +53,7 @@ It is plain Java with no libraries, and it needs no API key. Your code is never 
 | `secret-in-log` | A password, secret or token variable passed to a log call, so the value ends up in log files |
 | `autowired-static` | `@Autowired` on a `static` field, which Spring does not inject |
 | [`swagger-in-prod`](docs/rules.md#swagger-in-prod) | `springdoc.swagger-ui.enabled=true` in `application-prod.properties`, which lets anyone list and try every endpoint |
+| `profile-in-profile-file` | `spring.profiles.active` in a profile-specific configuration file, which prevents Spring Boot from starting |
 | [`optional-primitive-param`](docs/rules.md#optional-primitive-param) | `@RequestParam(required = false)` on a primitive type, which fails when the parameter is missing |
 | [`health-details`](docs/rules.md#health-details) | `management.endpoint.health.show-details=always`, which shows health details to everyone |
 | [`csrf-disabled`](docs/rules.md#csrf-disabled) | CSRF protection turned off with `csrf().disable()`, so another site can make a logged-in user's browser send requests |

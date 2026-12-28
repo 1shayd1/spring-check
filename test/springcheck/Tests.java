@@ -27,6 +27,7 @@ public class Tests {
         systemOut();       
         databaseWithoutSsl();
         swaggerInProd();
+        profileInProfileFile();
         skipsBuildFolders();
         inlineIgnore();
         fileIgnore();
@@ -599,6 +600,40 @@ public class Tests {
         same("skips default settings", false, rule.checks("src/main/resources/application.properties"));
         same("skips dev profile", false, rule.checks("src/main/resources/application-dev.properties"));
         same("checks prod profile", true, rule.checks(prod));
+    }
+
+    private static void profileInProfileFile() {
+        Rule rule = new ProfileInProfileFileRule();
+        String properties = "src/main/resources/application-prod.properties";
+        String yaml = "src/main/resources/application-staging-eu.yaml";
+
+        finds("active profile in properties", rule, properties, "spring.profiles.active=prod", 1);
+        finds("active profile with colon", rule, properties, "  spring.profiles.active : prod", 1);
+        finds("active profile with whitespace separator", rule, properties, "spring.profiles.active prod", 1);
+        findsNothing("commented property", rule, properties, "# spring.profiles.active=prod\n! spring.profiles.active=prod");
+        findsNothing("similar setting", rule, properties, "spring.profiles.active-extra=prod");
+        findsNothing("default properties can activate profiles", rule, "application.properties", "spring.profiles.active=prod");
+
+        finds("active profile in nested YAML", rule, yaml, "spring:\n  profiles:\n    active: prod", 3);
+        finds("active profile in dotted YAML", rule, yaml, "spring.profiles.active: prod", 1);
+        finds("active profile in mixed YAML", rule, yaml, "spring:\n  profiles.active: prod", 2);
+        finds("active profile in quoted YAML", rule, yaml, "'spring.profiles':\n  \"active\": prod", 2);
+        finds("active profile with YAML comment", rule, "application-dev.yml", "spring: # settings\n  profiles:\n    active: dev # comment", 3);
+        findsNothing("commented YAML", rule, yaml, "spring:\n  profiles:\n    # active: prod");
+        findsNothing("unrelated active key", rule, yaml, "service:\n  profiles:\n    active: prod");
+        findsNothing("YAML stack resets at sibling", rule, yaml, "spring:\n  profiles:\n    default: dev\nservice:\n  active: true");
+        findsNothing("YAML stack resets across documents", rule, yaml, "spring:\n  profiles:\n---\nactive: false");
+        findsNothing("YAML block scalar text", rule, yaml, "description: |\n  spring:\n    profiles:\n      active: prod");
+        findsNothing("YAML document marker inside scalar", rule, yaml, "description: |\n  ---\n  spring:\n    profiles:\n      active: prod");
+        findsNothing("default YAML can activate profiles", rule, "application.yml", "spring:\n  profiles:\n    active: prod");
+
+        same("checks profile properties", true, rule.checks(properties));
+        same("checks profile YAML", true, rule.checks(yaml));
+        same("checks short YAML extension", true, rule.checks("application-dev.yml"));
+        same("skips default properties", false, rule.checks("application.properties"));
+        same("skips default YAML", false, rule.checks("application.yaml"));
+        same("skips backup config", false, rule.checks("application-prod.properties.bak"));
+        same("skips unrelated config", false, rule.checks("service-prod.yml"));
     }
 
     private static void skipsBuildFolders() throws IOException {
