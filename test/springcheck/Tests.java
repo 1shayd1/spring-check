@@ -78,6 +78,7 @@ public class Tests {
         optionalField();
         readOnlyWrite();
         enableWebMvc();
+        plainHttpUrl();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) {
             System.exit(1);
@@ -1604,5 +1605,36 @@ public class Tests {
         findsNothing("comment", rule, file, "// private Optional<String> nickname;");
         same("skips test java files", false, rule.checks("src/test/java/UserTest.java"));
         same("checks main java files", true, rule.checks(file));
+    }
+
+
+    private static void plainHttpUrl() {
+        Rule rule = new PlainHttpUrlRule();
+        String file = "src/main/java/PaymentService.java";
+        // External HTTP URLs
+        finds("external payment URL", rule, file, "String url = \"http://payments.example.com/api\";", 1);
+        finds("external partner URL", rule, file, "String url = \"http://api.partner.io/v1\";", 1);
+        // HTTPS should not be detected
+        findsNothing("HTTPS URL", rule, file, "String url = \"https://payments.example.com/api\";");
+        // Local addresses should not be detected
+        findsNothing("localhost", rule, file, "String url = \"http://localhost:8080\";");
+        findsNothing("loopback", rule, file, "String url = \"http://127.0.0.1:9000\";");
+        findsNothing("zero address", rule, file, "String url = \"http://0.0.0.0\";");
+        // Comments should not be detected
+        findsNothing("single line comment", rule, file, "// String url = \"http://old.example.com\";");
+        findsNothing("block comment", rule, file, "/* String url = \"http://old.example.com\"; */");
+        // XML namespaces and schemas should not be detected
+        findsNothing("W3C schema", rule, file, "String schema = \"http://www.w3.org/2001/XMLSchema\";");
+        findsNothing("XML SAX feature", rule, file, "String feature = \"http://xml.org/sax/features/external-general-entities\";");
+        findsNothing("SOAP schema", rule, file, "String schema = \"http://schemas.xmlsoap.org/example\";");
+        // File selection
+        same("checks Java files", true, rule.checks("src/main/java/PaymentService.java"));
+        same("skips non-Java files", false, rule.checks("src/main/resources/application.properties"));
+        same("skips test files", false, rule.checks("src/test/java/PaymentServiceTest.java"));
+        same("multiple URLs in one string", 2, rule.run(file, List.of("String urls = \"http://one.example.com http://two.example.com\";")).size());
+        finds("URL in Java text block", rule, file, "String url = \"\"\"\nhttp://payments.example.com\n\"\"\";", 2);
+        findsNothing("multiline block comment", rule, file, "/*\nhttp://old.example.com\n*/");
+        findsNothing("XML namespace with uppercase host", rule, file, "String schema = \"http://WWW.W3.ORG/2001/XMLSchema\";");
+
     }
 }

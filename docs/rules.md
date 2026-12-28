@@ -987,5 +987,24 @@ if (config == null) {
     throw new IllegalStateException("Configuration is missing");
 }
 ```
+## plain-http-url
+
+`http://` URLs to external hosts send requests and responses without encryption, which can expose sensitive information to interception. Use `https://` instead.
+
+**Before**
+
+```java
+private static final String URL = "http://api.partner.io/v1";
+
+restTemplate.getForObject("http://payments.example.com/api", String.class);
+```
+
+**After**
+
+```java
+private static final String URL = "https://api.partner.io/v1";
+
+restTemplate.getForObject("https://payments.example.com/api", String.class);
+```
 
 Throw an exception and let the caller or Spring handle it. To shut the application down on purpose, use `SpringApplication.exit(context)`.
