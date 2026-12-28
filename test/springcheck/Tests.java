@@ -76,6 +76,7 @@ public class Tests {
         csrfDisabled();
         optionalField();
         readOnlyWrite();
+        weakBcrypt();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) {
             System.exit(1);
@@ -1494,7 +1495,7 @@ public class Tests {
         same("checks main java files", true, rule.checks(file));
     }
 
-        private static void weakBcrypt() {
+    private static void weakBcrypt() {
         Rule rule = new WeakBcryptRule();
         String file = "src/main/java/SecurityConfig.java";
         same("weak bcrypt rule name", "weak-bcrypt", rule.name());

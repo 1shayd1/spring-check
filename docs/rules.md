@@ -648,9 +648,18 @@ inside the method.
 
 ## weak-bcrypt
 
-Flags `new BCryptPasswordEncoder(...)` calls configured with a cost factor (strength) below `10`, since lower values make stolen password hashes faster to brute-force.
+A BCrypt strength below 10 makes stolen password hashes faster to guess.
 
-- Reported: `new BCryptPasswordEncoder(4);`, `new BCryptPasswordEncoder(BCryptVersion.$2B, 8);`
-- Not reported: `new BCryptPasswordEncoder();`, `new BCryptPasswordEncoder(12);`, `new BCryptPasswordEncoder(strength);`, `new BCryptPasswordEncoder(-1);` (`-1` uses the default)
+Before:
 
-**Fix:** Remove the low strength argument to use the default (`10`), or set it to `10` or higher.
+```java
+new BCryptPasswordEncoder(4);
+```
+
+After:
+
+```java
+new BCryptPasswordEncoder();
+```
+
+Use the default constructor (strength 10) or pass a strength of 10 or higher. `-1` also means "use the default" and is not reported.
