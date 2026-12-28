@@ -1739,6 +1739,10 @@ public class Tests {
                 jpaImport + "@Query(\"\"\"\n    DELETE FROM User u\n    WHERE u.active = false\n    \"\"\")\nint deleteInactive();", 2);
         finds("concatenated query string", rule, file,
                 jpaImport + "@Query(\"delete from User u \" + \"where u.active = false\")\nint deleteInactive();", 2);
+        finds("update setting field named value", rule, file,
+                jpaImport + "@Query(\"update Setting s set s.value = :v\")\nint updateValue(String v);", 2);
+        finds("modifying on previous method before same-line semicolon", rule, file,
+                jpaImport + "@Modifying @Query(\"delete from A a\")\nint first(); @Query(\"delete from B b\")\nint second();", 3);
 
         findsNothing("modifying above query", rule, file,
                 jpaImport + "@Modifying\n@Query(\"delete from User u where u.active = false\")\nint deleteInactive();");

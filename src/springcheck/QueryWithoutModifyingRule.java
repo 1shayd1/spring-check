@@ -56,7 +56,7 @@ public class QueryWithoutModifyingRule implements Rule {
             String queryText = extractQueryText(args);
 
             if (queryText != null && isModifyingWithoutReturning(queryText)
-                    && !hasModifyingAnnotation(lines, i, endLine)) {
+                    && !hasModifyingAnnotation(lines, i, matcher.start(), endLine)) {
                 problems.add(new Problem(file, i + 1, name(),
                         "@Query changes data without @Modifying, so it will fail when called. "
                                 + "Add @Modifying to this repository method."));
@@ -84,9 +84,12 @@ public class QueryWithoutModifyingRule implements Rule {
 
     private static String extractQueryText(String args) {
         String target = args;
-        Matcher valueMatcher = VALUE_PARAM.matcher(args);
-        if (valueMatcher.find()) {
-            target = args.substring(valueMatcher.end());
+        int start = skipWhitespace(args, 0);
+        if (start >= args.length() || args.charAt(start) != '"') {
+            Matcher valueMatcher = VALUE_PARAM.matcher(args);
+            if (valueMatcher.find()) {
+                target = args.substring(valueMatcher.end());
+            }
         }
 
         // Read the leading string literal (and any '+' concatenated string literals).
@@ -120,43 +123,56 @@ public class QueryWithoutModifyingRule implements Rule {
         return pos;
     }
 
-    private static boolean hasModifyingAnnotation(List<String> lines, int startLine, int endLine) {
-        // Check on the @Query line(s) themselves.
-        for (int line = startLine; line <= endLine; line++) {
+    private static boolean hasModifyingAnnotation(
+            List<String> lines, int startLine, int queryStartCol, int endLine) {
+        // Check the @Query line itself, stopping before any statement boundary preceding @Query.
+        String firstLine = stripLineComment(lines.get(startLine));
+        int boundary = lastStatementBoundary(firstLine, queryStartCol);
+        String firstLineScope = boundary >= 0 ? firstLine.substring(boundary + 1) : firstLine;
+        if (MODIFYING_ANNOTATION.matcher(firstLineScope).find()) {
+            return true;
+        }
+        for (int line = startLine + 1; line <= endLine; line++) {
             if (MODIFYING_ANNOTATION.matcher(stripLineComment(lines.get(line))).find()) {
                 return true;
             }
         }
 
-        // Scan upward over adjacent annotations belonging to the same method.
-        int parenDepth = 0;
-        for (int line = startLine - 1; line >= 0; line--) {
-            String trimmed = stripLineComment(lines.get(line)).trim();
-            if (trimmed.isEmpty() || trimmed.startsWith("*") || trimmed.startsWith("/*")) {
-                continue;
-            }
-            if (MODIFYING_ANNOTATION.matcher(trimmed).find()) {
-                return true;
-            }
-            // Track parentheses when walking backwards across multi-line annotations.
-            for (int c = trimmed.length() - 1; c >= 0; c--) {
-                char ch = trimmed.charAt(c);
-                if (ch == ')') {
-                    parenDepth++;
-                } else if (ch == '(') {
-                    parenDepth--;
+        // Scan upward over adjacent annotations belonging to the same method,
+        // unless a previous method/block ended on this line before @Query.
+        if (boundary < 0) {
+            int parenDepth = 0;
+            for (int line = startLine - 1; line >= 0; line--) {
+                String trimmed = stripLineComment(lines.get(line)).trim();
+                if (trimmed.isEmpty() || trimmed.startsWith("*") || trimmed.startsWith("/*")) {
+                    continue;
                 }
-            }
-            if (parenDepth > 0) {
-                continue;
-            }
-            if (!trimmed.startsWith("@")) {
-                break;
+                if (trimmed.endsWith(";") || trimmed.endsWith("{") || trimmed.endsWith("}")) {
+                    break;
+                }
+                if (MODIFYING_ANNOTATION.matcher(trimmed).find()) {
+                    return true;
+                }
+                // Track parentheses when walking backwards across multi-line annotations.
+                for (int c = trimmed.length() - 1; c >= 0; c--) {
+                    char ch = trimmed.charAt(c);
+                    if (ch == ')') {
+                        parenDepth++;
+                    } else if (ch == '(') {
+                        parenDepth--;
+                    }
+                }
+                if (parenDepth > 0) {
+                    continue;
+                }
+                if (!trimmed.startsWith("@")) {
+                    break;
+                }
             }
         }
 
         // Scan downward over adjacent annotations between @Query and the method declaration.
-        parenDepth = 0;
+        int parenDepth = 0;
         for (int line = endLine + 1; line < lines.size(); line++) {
             String trimmed = stripLineComment(lines.get(line)).trim();
             if (trimmed.isEmpty() || trimmed.startsWith("*") || trimmed.startsWith("/*")) {
@@ -179,6 +195,24 @@ public class QueryWithoutModifyingRule implements Rule {
         }
 
         return false;
+    }
+
+    private static int lastStatementBoundary(String line, int beforeIndex) {
+        int last = -1;
+        boolean inString = false;
+        for (int i = 0; i < beforeIndex && i < line.length(); i++) {
+            char ch = line.charAt(i);
+            if (ch == '\\' && inString) {
+                i++;
+                continue;
+            }
+            if (ch == '"') {
+                inString = !inString;
+            } else if (!inString && (ch == ';' || ch == '{' || ch == '}')) {
+                last = i;
+            }
+        }
+        return last;
     }
 
     private static String stripLineComment(String line) {
