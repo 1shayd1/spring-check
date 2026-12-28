@@ -119,6 +119,25 @@ src/main/resources/application.properties:6 [hardcoded-secret] spring.datasource
 1 problem(s) found
 ```
 
+### Check only changed files
+
+```bash
+java -cp out springcheck.Main --changed-since origin/main ../my-project
+```
+
+The ref belongs to the project being checked. This checks whole files that differ from the ref, including staged and unstaged edits, plus untracked files that Git does not ignore. Deleted files are skipped. Use `HEAD` for local edits only. A missing Git executable, missing ref or folder outside a repository gives exit code 2.
+
+For pull requests, fetch the base branch and pass its ref to the Action. This input is available on `main` after v0.4.1.
+
+```yaml
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: Siddardha-CH/spring-check@main
+        with:
+          changed-since: origin/${{ github.base_ref }}
+```
+
 To list all available rules in alphabetical order without scanning any files:
 
 ```bash
