@@ -273,6 +273,7 @@ server.error.include-stacktrace=never
 ```
 
 Keep detailed diagnostics in restricted server logs rather than public error responses.
+Spring Boot 4 renamed this property to `spring.web.error.include-stacktrace`. The rule checks both names.
 
 ## error-message
 
@@ -290,7 +291,7 @@ server.error.include-message=always
 server.error.include-message=never
 ```
 
-The rule checks this Spring Boot 3.x property in `application*.properties` files outside test sources. Spring Boot 4 uses `spring.web.error.include-message`, which this rule does not currently check. See the [Spring Boot 3.5](https://docs.spring.io/spring-boot/3.5/appendix/application-properties/index.html) and [4.0](https://docs.spring.io/spring-boot/4.0/appendix/application-properties/index.html) property references.
+Spring Boot 4 renamed this property to `spring.web.error.include-message`. The rule checks both names in `application*` and `bootstrap*` files, in `.properties` and YAML format, outside test sources. See the [Spring Boot 3.5](https://docs.spring.io/spring-boot/3.5/appendix/application-properties/index.html) and [4.0](https://docs.spring.io/spring-boot/4.0/appendix/application-properties/index.html) property references.
 
 ## print-stack-trace
 
