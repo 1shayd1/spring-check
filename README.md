@@ -59,6 +59,7 @@ It is plain Java with no libraries, and it needs no API key. Your code is never 
 | [`optional-field`](docs/rules.md#optional-field) | `Optional` used as a field or a method parameter, where it is not `Serializable` and forces callers to wrap values |
 | [`final-transactional`](docs/rules.md#final-transactional) | `@Transactional` on a `final` method, which Spring ignores |
 | [`readonly-write`](docs/rules.md#readonly-write) | A potential write method annotated with `@Transactional(readOnly = true)`, which may prevent changes from being flushed |
+| `format-in-log` | `String.format(...)` inside a log call, which formats the message by hand even when that log level is off; use the logger's `{}` placeholders instead |
 
 A default value counts too: `${API_KEY:my-real-key}` still puts the key in your repo.
 
