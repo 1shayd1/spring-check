@@ -63,6 +63,7 @@ public class Tests {
         showSql();
         staticDateFormat();
         threadSleep();
+        cachedThreadPool();
         permitAllPaths();
         openActuator();
         systemExit();
@@ -1396,6 +1397,32 @@ public class Tests {
         same("checks controller java files", true, rule.checks(controllerFile));
         same("skips test java files", false, rule.checks("src/test/java/OrderServiceTest.java"));
         same("skips properties files", false, rule.checks("src/main/resources/application.properties"));
+    }
+
+    private static void cachedThreadPool() {
+        Rule rule = new CachedThreadPoolRule();
+        String file = "src/main/java/PoolConfig.java";
+        finds("cached pool", rule, file,
+                "ExecutorService pool = Executors.newCachedThreadPool();", 1);
+        finds("cached pool with factory", rule, file,
+                "return Executors.newCachedThreadPool(factory);", 1);
+        finds("qualified cached pool", rule, file,
+                "java.util.concurrent.Executors.newCachedThreadPool();", 1);
+        finds("cached pool with whitespace", rule, file,
+                "Executors . newCachedThreadPool (factory);", 1);
+        findsNothing("fixed pool", rule, file, "Executors.newFixedThreadPool(10);");
+        findsNothing("commented cached pool", rule, file, "// Executors.newCachedThreadPool();");
+        findsNothing("block commented cached pool", rule, file,
+                "/*\nExecutors.newCachedThreadPool();\n*/");
+        finds("cached pool after block comment", rule, file,
+                "/*\nnote\n*/ Executors.newCachedThreadPool();", 3);
+        findsNothing("cached pool in string", rule, file,
+                "String sample = \"Executors.newCachedThreadPool();\";");
+        findsNothing("different class", rule, file, "MyExecutors.newCachedThreadPool();");
+        findsNothing("different method", rule, file, "Executors.newCachedThreadPoolHelper();");
+        same("checks application java", true, rule.checks(file));
+        same("skips test java", false, rule.checks("src/test/java/PoolConfigTest.java"));
+        same("skips properties", false, rule.checks("src/main/resources/application.properties"));
     }
 
     private static void permitAllPaths() {
