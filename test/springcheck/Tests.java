@@ -1635,6 +1635,11 @@ public class Tests {
         finds("URL in Java text block", rule, file, "String url = \"\"\"\nhttp://payments.example.com\n\"\"\";", 2);
         findsNothing("multiline block comment", rule, file, "/*\nhttp://old.example.com\n*/");
         findsNothing("XML namespace with uppercase host", rule, file, "String schema = \"http://WWW.W3.ORG/2001/XMLSchema\";");
-
+        // Dynamic hosts should be ignored
+        findsNothing("formatted host", rule, file, "String url = String.format(\"http://%s:%d\", host, port);");
+        findsNothing("variable host", rule, file, "String url = \"http://${host}/api\";");
+        // IPv6 loopback and local service names should be ignored
+        findsNothing("IPv6 loopback", rule, file, "String url = \"http://[::1]:8080\";");
+        findsNothing("local service name", rule, file, "String url = \"http://user-service/api\";");
     }
 }

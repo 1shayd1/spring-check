@@ -10,7 +10,7 @@ import java.util.regex.Pattern;
 public class PlainHttpUrlRule implements Rule {
 
     private static final Pattern HTTP_URL = Pattern.compile(
-            "\\bhttp://([^/:?#\\s\"'<>]+)",
+            "\\bhttp://(\\[[^\\]]+\\]|[^/:?#\\s\"'<>]+)",
             Pattern.CASE_INSENSITIVE
     );
 
@@ -18,6 +18,7 @@ public class PlainHttpUrlRule implements Rule {
             "localhost",
             "127.0.0.1",
             "0.0.0.0",
+            "[::1]",
             "www.w3.org",
             "xml.org",
             "schemas.xmlsoap.org"
@@ -165,7 +166,7 @@ public class PlainHttpUrlRule implements Rule {
         while (matcher.find()) {
             String host = matcher.group(1).toLowerCase(Locale.ROOT);
 
-            if (EXCLUDED_HOSTS.contains(host)) {
+            if (isExcludedHost(host)) {
                 continue;
             }
 
@@ -183,5 +184,14 @@ public class PlainHttpUrlRule implements Rule {
                     "External HTTP URL found. Use HTTPS instead: http://" + host
             ));
         }
+    }
+
+    private static boolean isExcludedHost(String host) {
+        String normalizedHost = host.toLowerCase(Locale.ROOT);
+
+        return normalizedHost.contains("%")
+                || normalizedHost.contains("$")
+                || !normalizedHost.contains(".")
+                || EXCLUDED_HOSTS.contains(normalizedHost);
     }
 }
