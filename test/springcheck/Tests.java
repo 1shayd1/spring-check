@@ -56,6 +56,7 @@ public class Tests {
         objectMapperInMethod();
         openInView();
         circularReferences();
+        beanOverriding();
         debugLogging();
         dataOnEntity();
         showSql();
@@ -1120,6 +1121,31 @@ public class Tests {
         same("circular skips test yaml", false, rule.checks("src/test/resources/application.yaml"));
         same("circular skips unrelated yaml", false, rule.checks("config/other.yaml"));
         same("circular skips Java", false, rule.checks("src/main/java/Application.java"));
+    }
+
+    private static void beanOverriding() {
+        Rule rule = new BeanOverridingRule();
+        String file = "src/main/resources/application.properties";
+        String key = "spring.main.allow-bean-definition-overriding";
+        finds("bean overriding enabled", rule, file, "server.port=8080\n" + key + "=true", 2);
+        finds("bean overriding with spaces", rule, file, "  " + key + " = TRUE ", 1);
+        finds("bean overriding with colon", rule, file, key + ": true", 1);
+        finds("bean overriding with whitespace separator", rule, file, key + "\ttrue", 1);
+        findsNothing("bean overriding disabled", rule, file, key + "=false");
+        findsNothing("bean overriding commented out", rule, file, "# " + key + "=true\n!" + key + "=true");
+        findsNothing("bean overriding similar keys", rule, file, "other." + key + "=true\n" + key + "-extra=true");
+        findsNothing("bean overriding invalid value", rule, file, key + "=truex");
+        findsNothing("bean overriding with trailing text", rule, file, key + "=true # example");
+        findsNothing("bean overriding in continued value", rule, file, "note=example\\\n" + key + "=true");
+        finds("bean overriding after escaped backslash", rule, file, "note=example\\\\\n" + key + "=true", 2);
+        finds("bean overriding after comment", rule, file, "# example\\\n" + key + "=true", 2);
+        same("checks application properties", true, rule.checks(file));
+        same("checks profile properties", true, rule.checks("config/application-prod.properties"));
+        same("checks bootstrap properties", true, rule.checks("bootstrap.properties"));
+        same("skips bean overriding in tests", false, rule.checks("src/test/resources/application.properties"));
+        same("skips other properties", false, rule.checks("config/other.properties"));
+        same("skips bean overriding in yaml", false, rule.checks("application.yaml"));
+        same("skips bean overriding in yml", false, rule.checks("bootstrap-dev.yml"));
     }
 
     private static void healthDetails() {
