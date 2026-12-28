@@ -990,3 +990,18 @@ if (config == null) {
 ```
 
 Throw an exception and let the caller or Spring handle it. To shut the application down on purpose, use `SpringApplication.exit(context)`.
+
+## tls-checks-off
+
+Some code turns off TLS certificate checks to get past an error with a self-signed certificate. After that, anyone on the network can pretend to be the other server.
+
+**Before**
+
+```java
+SslContextBuilder.forClient().trustManager(InsecureTrustManagerFactory.INSTANCE);
+builder.setSSLHostnameVerifier(NoopHostnameVerifier.INSTANCE);
+```
+
+**After**
+
+Trust the real certificate instead: add the server's certificate (or its CA) to the trust store, and keep the default hostname verifier.
