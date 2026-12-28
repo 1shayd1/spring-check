@@ -29,6 +29,7 @@ public class Tests {
         swaggerInProd();
         profileInProfileFile();
         skipsBuildFolders();
+        changedSince();
         inlineIgnore();
         fileIgnore();
         projectConfig();
@@ -918,26 +919,26 @@ public class Tests {
     }
 
     private static void arguments() {
-        same("no options", new Main.Arguments("text", false, false, "."), Main.parse(new String[0]));
-        same("folder", new Main.Arguments("text", false, false, "proj"), Main.parse(new String[] {"proj"}));
-        same("format before the folder", new Main.Arguments("json", false, false, "proj"),
+        same("no options", new Main.Arguments("text", false, false, ".", null), Main.parse(new String[0]));
+        same("folder", new Main.Arguments("text", false, false, "proj", null), Main.parse(new String[] {"proj"}));
+        same("format before the folder", new Main.Arguments("json", false, false, "proj", null),
                 Main.parse(new String[] {"--format", "json", "proj"}));
-        same("format after the folder", new Main.Arguments("json", false, false, "proj"),
+        same("format after the folder", new Main.Arguments("json", false, false, "proj", null),
                 Main.parse(new String[] {"proj", "--format", "json"}));
-        same("format text is the default", new Main.Arguments("text", false, false, "proj"),
+        same("format text is the default", new Main.Arguments("text", false, false, "proj", null),
                 Main.parse(new String[] {"--format", "text", "proj"}));
-        same("list rules with json", new Main.Arguments("json", true, false, "."),
+        same("list rules with json", new Main.Arguments("json", true, false, ".", null),
                 Main.parse(new String[] {"--list-rules", "--format", "json"}));
-        same("json with list rules after it", new Main.Arguments("json", true, false, "."),
+        same("json with list rules after it", new Main.Arguments("json", true, false, ".", null),
                 Main.parse(new String[] {"--format", "json", "--list-rules"}));
-        same("list rules after the folder is ignored", new Main.Arguments("text", false, false, "proj"),
+        same("list rules after the folder is ignored", new Main.Arguments("text", false, false, "proj", null),
                 Main.parse(new String[] {"proj", "--list-rules"}));
-        same("extra folder is ignored", new Main.Arguments("text", false, false, "proj"),
+        same("extra folder is ignored", new Main.Arguments("text", false, false, "proj", null),
                 Main.parse(new String[] {"proj", "other"}));
         same("format with no value", "--format needs a value: text, json or sarif.", usageError("--format"));
         same("format before another option", "--format needs a value: text, json or sarif.",
                 usageError("--format", "--list-rules"));
-        same("sarif format", new Main.Arguments("sarif", false, false, "proj"),
+        same("sarif format", new Main.Arguments("sarif", false, false, "proj", null),
                 Main.parse(new String[] {"--format", "sarif", "proj"}));
         same("list rules with sarif is an error", "--list-rules does not take --format sarif. Use text or json.",
                 usageError("--list-rules", "--format", "sarif"));
@@ -949,11 +950,11 @@ public class Tests {
         same("unknown format", "Unknown format 'xml'. Use text, json or sarif.", usageError("--format", "xml", "proj"));
         same("format with equals sign", "Unknown option '--format=json'.", usageError("--format=json", "proj"));
         same("unknown option", "Unknown option '--bogus'.", usageError("--bogus"));
-        same("version", new Main.Arguments("text", false, true, "."),
+        same("version", new Main.Arguments("text", false, true, ".", null),
                 Main.parse(new String[] {"--version"}));
-        same("version after the folder", new Main.Arguments("text", false, true, "proj"),
+        same("version after the folder", new Main.Arguments("text", false, true, "proj", null),
                 Main.parse(new String[] {"proj", "--version"}));
-        same("version with other options", new Main.Arguments("json", true, true, "proj"),
+        same("version with other options", new Main.Arguments("json", true, true, "proj", null),
                 Main.parse(new String[] {"--format", "json", "--list-rules", "proj", "--version"}));
     }
 
@@ -973,6 +974,30 @@ public class Tests {
         same("version prints one line and scans nothing, even with other arguments",
                 "spring-check 0.4.1\nspring-check 0.4.1\nspring-check 0.4.1\n",
                 captured.toString().replace("\r\n", "\n"));
+    }
+
+    private static void changedSince() throws IOException {
+        same("ref after folder", new Main.Arguments("json", false, false, "app", "origin/main"),
+                Main.parse(new String[] {"app", "--changed-since", "origin/main", "--format", "json"}));
+        same("missing ref", "--changed-since needs a Git ref.", usageError("--changed-since"));
+        same("option as ref", "--changed-since needs a Git ref.", usageError("--changed-since", "--output=x"));
+        same("repeated ref", "--changed-since is given more than once.",
+                usageError("--changed-since", "HEAD", "--changed-since", "HEAD"));
+
+        Path root = Files.createTempDirectory("changed-since");
+        try {
+            String code = "System.out.println(1);";
+            Path changed = Files.writeString(root.resolve("New File.java"), code);
+            Files.writeString(root.resolve("Old.java"), code);
+            Path build = Files.createDirectory(root.resolve("build"));
+            Path generated = Files.writeString(build.resolve("Generated.java"), code);
+            Set<Path> paths = Set.of(changed, generated, root.resolve("Deleted.java"));
+            same("only changed source files", Main.check(changed), Main.check(root, paths));
+            same("clean tree", List.of(), Main.check(root, Set.of()));
+            same("unchanged single file", List.of(), Main.check(changed, Set.of()));
+        } finally {
+            deleteTree(root);
+        }
     }
 
     private static String usageError(String... args) {
