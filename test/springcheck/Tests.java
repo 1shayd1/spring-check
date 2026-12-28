@@ -113,6 +113,9 @@ public class Tests {
         same("checks yaml", true, rule.checks("src/main/resources/application.yaml"));
         same("skips test stacktrace settings", false, rule.checks("src/test/resources/application.yml"));
         same("skips java", false, rule.checks("src/main/java/Application.java"));
+        finds("spring boot 4 name", rule, file, "spring.web.error.include-stacktrace=always", 1);
+        findsNothing("spring boot 4 name never", rule, file, "spring.web.error.include-stacktrace=never");
+        finds("spring boot 4 name on one yaml line", rule, "application.yml", "spring.web.error.include-stacktrace: always", 1);
     }
 
     private static void plainTextPasswords() {
@@ -1448,7 +1451,11 @@ public class Tests {
         findsNothing("commented out", rule, file, "# server.error.include-message=always");
         same("checks application.properties", true, rule.checks(file));
         same("checks application-prod.properties", true, rule.checks("src/main/resources/application-prod.properties"));
-        same("skips yaml", false, rule.checks("src/main/resources/application.yml"));
+        same("checks yaml", true, rule.checks("src/main/resources/application.yml"));
+        finds("spring boot 4 name", rule, file, "spring.web.error.include-message=always", 1);
+        findsNothing("spring boot 4 name never", rule, file, "spring.web.error.include-message=never");
+        finds("spring boot 4 name on one yaml line", rule, "application.yml", "spring.web.error.include-message: always", 1);
+        finds("nested yaml", rule, "application.yml", "spring:\n  web:\n    error:\n      include-message: always", 4);
         same("skips test settings", false, rule.checks("src/test/resources/application.properties"));
     }
 
