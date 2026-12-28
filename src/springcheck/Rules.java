@@ -53,6 +53,7 @@ public class Rules {
                 new OptionalFieldRule(),
                 new FinalTransactionalRule(),
                 new ReadOnlyWriteRule(),
-                new TlsChecksOffRule());
+                new TlsChecksOffRule(),
+                new InsecureRandomRule());
     }
 }

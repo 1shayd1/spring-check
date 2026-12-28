@@ -1005,3 +1005,19 @@ builder.setSSLHostnameVerifier(NoopHostnameVerifier.INSTANCE);
 **After**
 
 Trust the real certificate instead: add the server's certificate (or its CA) to the trust store, and keep the default hostname verifier.
+
+## insecure-random
+
+`java.util.Random` is predictable, so a token, OTP or password made with it can be guessed. `java.security.SecureRandom` should be used instead.
+
+**Before**
+
+```java
+String otp = String.valueOf(new Random().nextInt(999999));
+```
+
+**After**
+
+```java
+String otp = String.valueOf(new SecureRandom().nextInt(999999));
+```
