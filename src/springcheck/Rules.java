@@ -12,6 +12,7 @@ public class Rules {
                 new MissingValidRule(),
                 new RequestMappingAnyMethodRule(),
                 new SystemOutRule(),
+                new EnableWebMvcRule(),
                 new OpenRequestsRule(),
                 new EmptyCatchRule(),
                 new CatchThrowableRule(),
@@ -26,6 +27,7 @@ public class Rules {
                 new EagerCollectionRule(),
                 new ObjectMapperInMethodRule(),
                 new OpenInViewRule(),
+                new CircularReferencesRule(),
                 new DatabaseWithoutSslRule(),
                 new DebugLoggingRule(),
                 new DataOnEntityRule(),
@@ -44,12 +46,15 @@ public class Rules {
                 new OpenCorsRule(),
                 new AutowiredStaticRule(),
                 new SwaggerInProdRule(),
+                new ProfileInProfileFileRule(),
                 new OptionalPrimitiveParamRule(),
                 new HealthDetailsRule(),
                 new CsrfDisabledRule(),
                 new OptionalFieldRule(),
                 new FinalTransactionalRule(),
                 new ReadOnlyWriteRule(),
-                new WeakBcryptRule());
+                new WeakBcryptRule(),
+                new TlsChecksOffRule(),
+                new InsecureRandomRule());
     }
 }
