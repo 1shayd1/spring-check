@@ -62,6 +62,7 @@ It is plain Java with no libraries, and it needs no API key. Your code is never 
 | [`readonly-write`](docs/rules.md#readonly-write) | A potential write method annotated with `@Transactional(readOnly = true)`, which may prevent changes from being flushed |
 | [`insecure-random`](docs/rules.md#insecure-random) | `java.util.Random` used for a token, OTP or password, which can be guessed; use `SecureRandom` instead |
 | `tls-checks-off` | TLS certificate checks turned off with `InsecureTrustManagerFactory`, `NoopHostnameVerifier` or `TrustAllStrategy`, so anyone on the network can pretend to be the other server |
+| `cached-thread-pool` | `Executors.newCachedThreadPool()` creates an unbounded thread pool; use a fixed thread pool or a `ThreadPoolTaskExecutor` with a maximum size |
 
 A default value counts too: `${API_KEY:my-real-key}` still puts the key in your repo.
 
