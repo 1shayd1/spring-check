@@ -60,6 +60,7 @@ It is plain Java with no libraries, and it needs no API key. Your code is never 
 | [`optional-field`](docs/rules.md#optional-field) | `Optional` used as a field or a method parameter, where it is not `Serializable` and forces callers to wrap values |
 | [`final-transactional`](docs/rules.md#final-transactional) | `@Transactional` on a `final` method, which Spring ignores |
 | [`readonly-write`](docs/rules.md#readonly-write) | A potential write method annotated with `@Transactional(readOnly = true)`, which may prevent changes from being flushed |
+| [`insecure-random`](docs/rules.md#insecure-random) | `java.util.Random` used for a token, OTP or password, which can be guessed; use `SecureRandom` instead |
 | `tls-checks-off` | TLS certificate checks turned off with `InsecureTrustManagerFactory`, `NoopHostnameVerifier` or `TrustAllStrategy`, so anyone on the network can pretend to be the other server |
 | `query-without-modifying` | A Spring Data JPA `@Query` that runs `UPDATE`, `DELETE` or `INSERT` without `@Modifying`, which fails when called |
 
