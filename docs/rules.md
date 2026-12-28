@@ -470,9 +470,29 @@ private User findUser(long id) { ... }
 @Cacheable("users")
 public User findUser(long id) { ... }
 ```
+
 ## headers-disabled
 
-Turns off Spring Security's default security headers, removing protections such as `X-Frame-Options` (clickjacking) and `X-Content-Type-Options`.
+Turns off Spring Security's default security
+headers, removing protections such as
+`X-Frame-Options` (clickjacking) and
+`X-Content-Type-Options`.
+
+**Before**
+
+```java
+http.headers().disable();
+```
+
+```java
+http.headers(headers -> headers.disable());
+```
+
+**After**
+
+```java
+http.headers(headers -> headers.frameOptions(frame -> frame.sameOrigin()));
+```
 
 ## swagger-in-prod
 
@@ -546,8 +566,6 @@ that does not use cookies, but it should be a choice, not a copy-paste.
 **Before**
 
 ```java
-http.headers().disable();
-http.headers(headers -> headers.disable());
 http.csrf().disable();
 http.csrf(csrf -> csrf.disable());
 http.csrf(AbstractHttpConfigurer::disable);
@@ -556,8 +574,6 @@ http.csrf(AbstractHttpConfigurer::disable);
 **After**
 
 ```java
-http.headers(headers -> headers.frameOptions(frame -> frame.sameOrigin()));
-```
 http.csrf(Customizer.withDefaults());
 ```
 
