@@ -66,6 +66,7 @@ public class Tests {
         systemExit();
         privateCacheable();
         weakHash();
+        tlsChecksOff();
         errorMessage();
         staticValue();
         unlimitedUpload();
@@ -1400,6 +1401,29 @@ public class Tests {
         findsNothing("string literal", rule, file, "String note = \"MessageDigest.getInstance(\\\"MD5\\\");\";");
         same("checks java", true, rule.checks(file));
         same("skips test files", false, rule.checks("src/test/java/HashUtilsTest.java"));
+    }
+
+    private static void tlsChecksOff() {
+        Rule rule = new TlsChecksOffRule();
+        String file = "src/main/java/HttpClientConfig.java";
+        finds("insecure trust manager", rule, file,
+                "SslContextBuilder.forClient().trustManager(InsecureTrustManagerFactory.INSTANCE);", 1);
+        finds("noop hostname verifier", rule, file,
+                "builder.setSSLHostnameVerifier(NoopHostnameVerifier.INSTANCE);", 1);
+        finds("trust all strategy", rule, file,
+                "builder.loadTrustMaterial(null, TrustAllStrategy.INSTANCE);", 1);
+        finds("fully qualified", rule, file,
+                "var verifier = org.apache.hc.client5.http.ssl.NoopHostnameVerifier.INSTANCE;", 1);
+        findsNothing("import line", rule, file,
+                "import io.netty.handler.ssl.util.InsecureTrustManagerFactory;");
+        findsNothing("line comment", rule, file,
+                "// trustManager(InsecureTrustManagerFactory.INSTANCE) for local testing");
+        findsNothing("block comment", rule, file,
+                "/* NoopHostnameVerifier.INSTANCE */");
+        findsNothing("string literal", rule, file,
+                "String note = \"TrustAllStrategy.INSTANCE\";");
+        same("checks java", true, rule.checks(file));
+        same("skips test files", false, rule.checks("src/test/java/HttpClientConfigTest.java"));
     }
 
     private static void errorMessage() {
