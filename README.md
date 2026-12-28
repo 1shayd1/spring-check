@@ -59,7 +59,6 @@ It is plain Java with no libraries, and it needs no API key. Your code is never 
 | [`readonly-write`](docs/rules.md#readonly-write) | A potential write method annotated with `@Transactional(readOnly = true)`, which may prevent changes from being flushed |
 | [`weak-bcrypt`](docs/rules.md#weak-bcrypt) | `new BCryptPasswordEncoder(...)` with a strength below 10 (excluding `-1`, which uses the default). |
 
-
 A default value counts too: `${API_KEY:my-real-key}` still puts the key in your repo.
 
 ## Use it on GitHub
