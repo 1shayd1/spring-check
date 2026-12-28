@@ -27,7 +27,9 @@ public class Tests {
         systemOut();       
         databaseWithoutSsl();
         swaggerInProd();
+        profileInProfileFile();
         skipsBuildFolders();
+        changedSince();
         inlineIgnore();
         fileIgnore();
         projectConfig();
@@ -55,6 +57,7 @@ public class Tests {
         openCors();
         objectMapperInMethod();
         openInView();
+        circularReferences();
         debugLogging();
         dataOnEntity();
         showSql();
@@ -65,6 +68,8 @@ public class Tests {
         systemExit();
         privateCacheable();
         weakHash();
+        insecureRandom();
+        tlsChecksOff();
         errorMessage();
         staticValue();
         unlimitedUpload();
@@ -77,6 +82,7 @@ public class Tests {
         csrfDisabled();
         optionalField();
         readOnlyWrite();
+        enableWebMvc();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) {
             System.exit(1);
@@ -111,6 +117,9 @@ public class Tests {
         same("checks yaml", true, rule.checks("src/main/resources/application.yaml"));
         same("skips test stacktrace settings", false, rule.checks("src/test/resources/application.yml"));
         same("skips java", false, rule.checks("src/main/java/Application.java"));
+        finds("spring boot 4 name", rule, file, "spring.web.error.include-stacktrace=always", 1);
+        findsNothing("spring boot 4 name never", rule, file, "spring.web.error.include-stacktrace=never");
+        finds("spring boot 4 name on one yaml line", rule, "application.yml", "spring.web.error.include-stacktrace: always", 1);
     }
 
     private static void plainTextPasswords() {
@@ -469,6 +478,47 @@ public class Tests {
         findsNothing("logger", rule, file, "log.info(\"saved\");");
     }
 
+    private static void enableWebMvc() {
+        Rule rule = new EnableWebMvcRule();
+        String file = "src/main/java/WebConfig.java";
+        finds("MVC annotation", rule, file,
+                "@Configuration\n@EnableWebMvc\npublic class WebConfig implements WebMvcConfigurer {}", 2);
+        finds("MVC annotation beside another annotation", rule, file,
+                "@Configuration @EnableWebMvc public class WebConfig {}", 1);
+        finds("MVC annotation with parentheses", rule, file, "@EnableWebMvc()", 1);
+        finds("MVC annotation after character literal", rule, file,
+                "@Example('\"') @EnableWebMvc", 1);
+        finds("qualified MVC annotation", rule, file,
+                "@org.springframework.web.servlet.config.annotation.EnableWebMvc", 1);
+        finds("MVC annotation after comment", rule, file,
+                "/* comment\nplain prose\n*/ @EnableWebMvc", 3);
+        finds("MVC annotation after literal", rule, file,
+                "@Example(\"// /*\") @EnableWebMvc", 1);
+        findsNothing("MVC import only", rule, file,
+                "import org.springframework.web.servlet.config.annotation.EnableWebMvc;");
+        findsNothing("MVC configurer only", rule, file,
+                "@Configuration\npublic class WebConfig implements WebMvcConfigurer {}");
+        findsNothing("MVC comment after code", rule, file, "@Configuration // @EnableWebMvc");
+        findsNothing("MVC line comment", rule, file, "// @EnableWebMvc");
+        findsNothing("MVC block comment", rule, file, "/*\n@EnableWebMvc\n*/");
+        findsNothing("MVC inline comment", rule, file, "/* @EnableWebMvc */ @Configuration");
+        findsNothing("MVC string literal", rule, file, "String example = \"@EnableWebMvc\";");
+        findsNothing("MVC escaped quote", rule, file, "String example = \"\\\"@EnableWebMvc\\\"\";");
+        findsNothing("MVC text block", rule, file, "String example = \"\"\"\n@EnableWebMvc\n\"\"\";");
+        finds("MVC after text block", rule, file,
+                "@Example(\"\"\"\n@EnableWebMvc\n\"\"\") @EnableWebMvc", 3);
+        findsNothing("MVC text block escaped delimiter", rule, file,
+                "String example = \"\"\"\n\\\"\"\"\n@EnableWebMvc\n\"\"\";");
+        findsNothing("MVC similar annotation", rule, file, "@EnableWebMvcTest @EnableWebMvc$Other @my.EnableWebMvc");
+        same("MVC checks Java", true, rule.checks(file));
+        same("MVC skips test Java", false, rule.checks("src/test/java/WebConfig.java"));
+        same("MVC skips non-Java", false, rule.checks("src/main/resources/example.txt"));
+        Problem problem = rule.run(file, List.of("@EnableWebMvc")).get(0);
+        same("MVC rule name", "enable-web-mvc", problem.rule());
+        same("MVC diagnostic recommends keeping configurer", true,
+                problem.message().contains("Remove the annotation and keep WebMvcConfigurer"));
+    }
+
     private static void systemExit() {
         Rule rule = new SystemExitRule();
         String file = "src/main/java/UserService.java";
@@ -557,6 +607,40 @@ public class Tests {
         same("skips default settings", false, rule.checks("src/main/resources/application.properties"));
         same("skips dev profile", false, rule.checks("src/main/resources/application-dev.properties"));
         same("checks prod profile", true, rule.checks(prod));
+    }
+
+    private static void profileInProfileFile() {
+        Rule rule = new ProfileInProfileFileRule();
+        String properties = "src/main/resources/application-prod.properties";
+        String yaml = "src/main/resources/application-staging-eu.yaml";
+
+        finds("active profile in properties", rule, properties, "spring.profiles.active=prod", 1);
+        finds("active profile with colon", rule, properties, "  spring.profiles.active : prod", 1);
+        finds("active profile with whitespace separator", rule, properties, "spring.profiles.active prod", 1);
+        findsNothing("commented property", rule, properties, "# spring.profiles.active=prod\n! spring.profiles.active=prod");
+        findsNothing("similar setting", rule, properties, "spring.profiles.active-extra=prod");
+        findsNothing("default properties can activate profiles", rule, "application.properties", "spring.profiles.active=prod");
+
+        finds("active profile in nested YAML", rule, yaml, "spring:\n  profiles:\n    active: prod", 3);
+        finds("active profile in dotted YAML", rule, yaml, "spring.profiles.active: prod", 1);
+        finds("active profile in mixed YAML", rule, yaml, "spring:\n  profiles.active: prod", 2);
+        finds("active profile in quoted YAML", rule, yaml, "'spring.profiles':\n  \"active\": prod", 2);
+        finds("active profile with YAML comment", rule, "application-dev.yml", "spring: # settings\n  profiles:\n    active: dev # comment", 3);
+        findsNothing("commented YAML", rule, yaml, "spring:\n  profiles:\n    # active: prod");
+        findsNothing("unrelated active key", rule, yaml, "service:\n  profiles:\n    active: prod");
+        findsNothing("YAML stack resets at sibling", rule, yaml, "spring:\n  profiles:\n    default: dev\nservice:\n  active: true");
+        findsNothing("YAML stack resets across documents", rule, yaml, "spring:\n  profiles:\n---\nactive: false");
+        findsNothing("YAML block scalar text", rule, yaml, "description: |\n  spring:\n    profiles:\n      active: prod");
+        findsNothing("YAML document marker inside scalar", rule, yaml, "description: |\n  ---\n  spring:\n    profiles:\n      active: prod");
+        findsNothing("default YAML can activate profiles", rule, "application.yml", "spring:\n  profiles:\n    active: prod");
+
+        same("checks profile properties", true, rule.checks(properties));
+        same("checks profile YAML", true, rule.checks(yaml));
+        same("checks short YAML extension", true, rule.checks("application-dev.yml"));
+        same("skips default properties", false, rule.checks("application.properties"));
+        same("skips default YAML", false, rule.checks("application.yaml"));
+        same("skips backup config", false, rule.checks("application-prod.properties.bak"));
+        same("skips unrelated config", false, rule.checks("service-prod.yml"));
     }
 
     private static void skipsBuildFolders() throws IOException {
@@ -837,26 +921,26 @@ public class Tests {
     }
 
     private static void arguments() {
-        same("no options", new Main.Arguments("text", false, false, "."), Main.parse(new String[0]));
-        same("folder", new Main.Arguments("text", false, false, "proj"), Main.parse(new String[] {"proj"}));
-        same("format before the folder", new Main.Arguments("json", false, false, "proj"),
+        same("no options", new Main.Arguments("text", false, false, ".", null), Main.parse(new String[0]));
+        same("folder", new Main.Arguments("text", false, false, "proj", null), Main.parse(new String[] {"proj"}));
+        same("format before the folder", new Main.Arguments("json", false, false, "proj", null),
                 Main.parse(new String[] {"--format", "json", "proj"}));
-        same("format after the folder", new Main.Arguments("json", false, false, "proj"),
+        same("format after the folder", new Main.Arguments("json", false, false, "proj", null),
                 Main.parse(new String[] {"proj", "--format", "json"}));
-        same("format text is the default", new Main.Arguments("text", false, false, "proj"),
+        same("format text is the default", new Main.Arguments("text", false, false, "proj", null),
                 Main.parse(new String[] {"--format", "text", "proj"}));
-        same("list rules with json", new Main.Arguments("json", true, false, "."),
+        same("list rules with json", new Main.Arguments("json", true, false, ".", null),
                 Main.parse(new String[] {"--list-rules", "--format", "json"}));
-        same("json with list rules after it", new Main.Arguments("json", true, false, "."),
+        same("json with list rules after it", new Main.Arguments("json", true, false, ".", null),
                 Main.parse(new String[] {"--format", "json", "--list-rules"}));
-        same("list rules after the folder is ignored", new Main.Arguments("text", false, false, "proj"),
+        same("list rules after the folder is ignored", new Main.Arguments("text", false, false, "proj", null),
                 Main.parse(new String[] {"proj", "--list-rules"}));
-        same("extra folder is ignored", new Main.Arguments("text", false, false, "proj"),
+        same("extra folder is ignored", new Main.Arguments("text", false, false, "proj", null),
                 Main.parse(new String[] {"proj", "other"}));
         same("format with no value", "--format needs a value: text, json or sarif.", usageError("--format"));
         same("format before another option", "--format needs a value: text, json or sarif.",
                 usageError("--format", "--list-rules"));
-        same("sarif format", new Main.Arguments("sarif", false, false, "proj"),
+        same("sarif format", new Main.Arguments("sarif", false, false, "proj", null),
                 Main.parse(new String[] {"--format", "sarif", "proj"}));
         same("list rules with sarif is an error", "--list-rules does not take --format sarif. Use text or json.",
                 usageError("--list-rules", "--format", "sarif"));
@@ -868,11 +952,11 @@ public class Tests {
         same("unknown format", "Unknown format 'xml'. Use text, json or sarif.", usageError("--format", "xml", "proj"));
         same("format with equals sign", "Unknown option '--format=json'.", usageError("--format=json", "proj"));
         same("unknown option", "Unknown option '--bogus'.", usageError("--bogus"));
-        same("version", new Main.Arguments("text", false, true, "."),
+        same("version", new Main.Arguments("text", false, true, ".", null),
                 Main.parse(new String[] {"--version"}));
-        same("version after the folder", new Main.Arguments("text", false, true, "proj"),
+        same("version after the folder", new Main.Arguments("text", false, true, "proj", null),
                 Main.parse(new String[] {"proj", "--version"}));
-        same("version with other options", new Main.Arguments("json", true, true, "proj"),
+        same("version with other options", new Main.Arguments("json", true, true, "proj", null),
                 Main.parse(new String[] {"--format", "json", "--list-rules", "proj", "--version"}));
     }
 
@@ -890,8 +974,32 @@ public class Tests {
             System.setOut(original);
         }
         same("version prints one line and scans nothing, even with other arguments",
-                "spring-check 0.4.0\nspring-check 0.4.0\nspring-check 0.4.0\n",
+                "spring-check 0.4.1\nspring-check 0.4.1\nspring-check 0.4.1\n",
                 captured.toString().replace("\r\n", "\n"));
+    }
+
+    private static void changedSince() throws IOException {
+        same("ref after folder", new Main.Arguments("json", false, false, "app", "origin/main"),
+                Main.parse(new String[] {"app", "--changed-since", "origin/main", "--format", "json"}));
+        same("missing ref", "--changed-since needs a Git ref.", usageError("--changed-since"));
+        same("option as ref", "--changed-since needs a Git ref.", usageError("--changed-since", "--output=x"));
+        same("repeated ref", "--changed-since is given more than once.",
+                usageError("--changed-since", "HEAD", "--changed-since", "HEAD"));
+
+        Path root = Files.createTempDirectory("changed-since");
+        try {
+            String code = "System.out.println(1);";
+            Path changed = Files.writeString(root.resolve("New File.java"), code);
+            Files.writeString(root.resolve("Old.java"), code);
+            Path build = Files.createDirectory(root.resolve("build"));
+            Path generated = Files.writeString(build.resolve("Generated.java"), code);
+            Set<Path> paths = Set.of(changed, generated, root.resolve("Deleted.java"));
+            same("only changed source files", Main.check(changed), Main.check(root, paths));
+            same("clean tree", List.of(), Main.check(root, Set.of()));
+            same("unchanged single file", List.of(), Main.check(changed, Set.of()));
+        } finally {
+            deleteTree(root);
+        }
     }
 
     private static String usageError(String... args) {
@@ -1028,6 +1136,58 @@ public class Tests {
         same("skips java", false, rule.checks("src/main/java/Application.java"));
     }
 
+    private static void circularReferences() {
+        Rule rule = new CircularReferencesRule();
+        String file = "src/main/resources/application.properties";
+        String yaml = "src/main/resources/application-prod.yaml";
+        String key = "spring.main.allow-circular-references";
+        finds("circular references enabled", rule, file, "server.port=8080\n" + key + "=true", 2);
+        finds("circular property with spaces", rule, file, key + " = TRUE ", 1);
+        finds("circular property with colon", rule, file, key + ":true", 1);
+        finds("circular property with whitespace delimiter", rule, file, key + " true", 1);
+        findsNothing("circular property false", rule, file, key + "=false");
+        findsNothing("circular property comment", rule, file, "# " + key + "=true\n!" + key + "=true");
+        findsNothing("circular property prefix", rule, file, "other." + key + "=true");
+        findsNothing("circular property suffix", rule, file, key + "-extra=true");
+        findsNothing("circular property value text", rule, file, key + "=true # not a properties comment");
+        findsNothing("circular property continuation", rule, file, "note=example\\\n" + key + "=true");
+        finds("circular property after escaped backslash", rule, file, "note=example\\\\\n" + key + "=true", 2);
+        finds("circular property after comment", rule, file, "# comment\\\n" + key + "=true", 2);
+        finds("circular nested yaml", rule, yaml, "spring:\n  main:\n    allow-circular-references: true", 3);
+        finds("circular nested yaml comments and spaces", rule, yaml,
+                "spring : # settings\n  # comment\n  main :\n\n    allow-circular-references :  \"TRUE\" # migration", 5);
+        finds("circular dotted yaml", rule, yaml, key + ": true", 1);
+        finds("circular partly dotted yaml", rule, yaml, "spring.main:\n  allow-circular-references: 'true'", 2);
+        finds("circular dotted child yaml", rule, yaml, "spring:\n  main.allow-circular-references: true", 2);
+        finds("circular yaml after unrelated sibling", rule, yaml,
+                "spring:\n  other:\n    allow-circular-references: true\n  main:\n    allow-circular-references: true", 5);
+        findsNothing("circular yaml false", rule, yaml, "spring:\n  main:\n    allow-circular-references: false");
+        findsNothing("circular yaml value comment", rule, yaml, key + ": # true");
+        findsNothing("circular yaml glued comment", rule, yaml, key + ": true#text");
+        findsNothing("circular yaml comment", rule, yaml, "# " + key + ": true");
+        findsNothing("circular yaml nested comment", rule, yaml, "spring:\n  main:\n    # allow-circular-references: true");
+        findsNothing("circular yaml unrelated parent", rule, yaml, "other:\n  main:\n    allow-circular-references: true");
+        findsNothing("circular dotted key under unrelated parent", rule, yaml, "other:\n  " + key + ": true");
+        findsNothing("circular yaml root leaf", rule, yaml, "allow-circular-references: true");
+        findsNothing("circular yaml dedented parent", rule, yaml, "spring:\n  main:\n  allow-circular-references: true");
+        findsNothing("circular yaml no key across documents", rule, yaml,
+                "spring:\n  main:\n--- # next document\nallow-circular-references: true");
+        same("circular references in separate documents", List.of(1, 5), linesFound(rule, yaml,
+                key + ": true\n---\nspring:\n  main:\n    allow-circular-references: true"));
+        findsNothing("circular yaml literal block", rule, yaml, "description: |\n  " + key + ": true");
+        findsNothing("circular yaml folded scalar", rule, yaml, "spring:\n  main: >\n    allow-circular-references: true");
+        findsNothing("circular yaml unsupported sequence", rule, yaml, "examples:\n  - spring:\n      main:\n        allow-circular-references: true");
+        findsNothing("circular yaml quoted unrelated key", rule, yaml, "\"example\":\n  " + key + ": true");
+        finds("circular yaml after scalar block", rule, yaml, "description: |\n  " + key + ": true\n" + key + ": true", 3);
+        same("circular checks properties", true, rule.checks(file));
+        same("circular checks yaml profile", true, rule.checks(yaml));
+        same("circular checks bootstrap yml", true, rule.checks("config/bootstrap-dev.yml"));
+        same("circular skips test settings", false, rule.checks("src/test/resources/application.properties"));
+        same("circular skips test yaml", false, rule.checks("src/test/resources/application.yaml"));
+        same("circular skips unrelated yaml", false, rule.checks("config/other.yaml"));
+        same("circular skips Java", false, rule.checks("src/main/java/Application.java"));
+    }
+
     private static void healthDetails() {
         Rule rule = new HealthDetailsRule();
         String file = "src/main/resources/application.properties";
@@ -1067,13 +1227,30 @@ public class Tests {
     private static void unlimitedUpload() {
         Rule rule = new UnlimitedUploadRule();
         String file = "src/main/resources/application.properties";
+        String yaml = "src/main/resources/application.yml";
         finds("unlimited file size", rule, file, "spring.servlet.multipart.max-file-size=-1", 1);
         finds("unlimited request size with spaces", rule, file, "spring.servlet.multipart.max-request-size = -1", 1);
         findsNothing("file size limit", rule, file, "spring.servlet.multipart.max-file-size=10MB");
         findsNothing("request size limit", rule, file, "spring.servlet.multipart.max-request-size=20MB");
         findsNothing("commented unlimited", rule, file, "# spring.servlet.multipart.max-file-size=-1");
+        finds("nested unlimited file size in yaml", rule, yaml,
+                "spring:\n  servlet:\n    multipart:\n      max-file-size: -1", 4);
+        finds("nested unlimited request size in quoted yaml", rule, yaml,
+                "spring:\n  servlet:\n    multipart:\n      max-request-size: \"-1\" # todo", 4);
+        finds("short form in yaml", rule, "src/main/resources/application-prod.yaml",
+                "spring.servlet.multipart.max-file-size: -1", 1);
+        findsNothing("finite nested yaml file size", rule, yaml,
+                "spring:\n  servlet:\n    multipart:\n      max-file-size: 10MB");
+        findsNothing("unrelated nested max-file-size", rule, yaml,
+                "storage:\n  max-file-size: -1");
+        findsNothing("shallower storage key after multipart", rule, yaml,
+                "spring:\n  servlet:\n    multipart:\n      max-file-size: 10MB\nstorage:\n  max-file-size: -1");
+        findsNothing("commented yaml unlimited", rule, yaml,
+                "spring:\n  servlet:\n    multipart:\n#     max-file-size: -1");
         same("checks properties", true, rule.checks(file));
+        same("checks yaml", true, rule.checks("src/main/resources/application.yaml"));
         same("skips test settings", false, rule.checks("src/test/resources/application.properties"));
+        same("skips test yaml", false, rule.checks("src/test/resources/application.yml"));
     }
 
     private static void eagerCollection() {
@@ -1291,6 +1468,52 @@ public class Tests {
         same("skips test files", false, rule.checks("src/test/java/HashUtilsTest.java"));
     }
 
+    private static void insecureRandom() {
+        Rule rule = new InsecureRandomRule();
+        String file = "src/main/java/TokenService.java";
+        finds("otp from Random", rule, file,
+                "String otp = String.valueOf(new Random().nextInt(999999));", 1);
+        finds("token random field", rule, file,
+                "Random tokenRandom = new Random();", 1);
+        finds("password with seed", rule, file,
+                "String password = String.valueOf(new Random(seed).nextLong());", 1);
+        finds("secret uppercase", rule, file,
+                "var SECRET_RANDOM = new Random();", 1);
+        findsNothing("SecureRandom", rule, file,
+                "SecureRandom tokenRandom = new SecureRandom();");
+        findsNothing("dice roll", rule, file,
+                "int dice = new Random().nextInt(6);");
+        findsNothing("keyword in comment", rule, file,
+                "int dice = new Random().nextInt(6); // not a token");
+        findsNothing("keyword in string", rule, file,
+                "String label = \"token\"; int dice = new Random().nextInt(6);");
+        same("checks java", true, rule.checks(file));
+        same("skips test files", false, rule.checks("src/test/java/TokenServiceTest.java"));
+    }
+
+    private static void tlsChecksOff() {
+        Rule rule = new TlsChecksOffRule();
+        String file = "src/main/java/HttpClientConfig.java";
+        finds("insecure trust manager", rule, file,
+                "SslContextBuilder.forClient().trustManager(InsecureTrustManagerFactory.INSTANCE);", 1);
+        finds("noop hostname verifier", rule, file,
+                "builder.setSSLHostnameVerifier(NoopHostnameVerifier.INSTANCE);", 1);
+        finds("trust all strategy", rule, file,
+                "builder.loadTrustMaterial(null, TrustAllStrategy.INSTANCE);", 1);
+        finds("fully qualified", rule, file,
+                "var verifier = org.apache.hc.client5.http.ssl.NoopHostnameVerifier.INSTANCE;", 1);
+        findsNothing("import line", rule, file,
+                "import io.netty.handler.ssl.util.InsecureTrustManagerFactory;");
+        findsNothing("line comment", rule, file,
+                "// trustManager(InsecureTrustManagerFactory.INSTANCE) for local testing");
+        findsNothing("block comment", rule, file,
+                "/* NoopHostnameVerifier.INSTANCE */");
+        findsNothing("string literal", rule, file,
+                "String note = \"TrustAllStrategy.INSTANCE\";");
+        same("checks java", true, rule.checks(file));
+        same("skips test files", false, rule.checks("src/test/java/HttpClientConfigTest.java"));
+    }
+
     private static void errorMessage() {
         Rule rule = new ErrorMessageRule();
         String file = "src/main/resources/application.properties";
@@ -1302,7 +1525,11 @@ public class Tests {
         findsNothing("commented out", rule, file, "# server.error.include-message=always");
         same("checks application.properties", true, rule.checks(file));
         same("checks application-prod.properties", true, rule.checks("src/main/resources/application-prod.properties"));
-        same("skips yaml", false, rule.checks("src/main/resources/application.yml"));
+        same("checks yaml", true, rule.checks("src/main/resources/application.yml"));
+        finds("spring boot 4 name", rule, file, "spring.web.error.include-message=always", 1);
+        findsNothing("spring boot 4 name never", rule, file, "spring.web.error.include-message=never");
+        finds("spring boot 4 name on one yaml line", rule, "application.yml", "spring.web.error.include-message: always", 1);
+        finds("nested yaml", rule, "application.yml", "spring:\n  web:\n    error:\n      include-message: always", 4);
         same("skips test settings", false, rule.checks("src/test/resources/application.properties"));
     }
 
