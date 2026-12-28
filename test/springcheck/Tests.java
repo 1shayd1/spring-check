@@ -66,6 +66,7 @@ public class Tests {
         systemExit();
         privateCacheable();
         weakHash();
+        insecureRandom();
         errorMessage();
         staticValue();
         unlimitedUpload();
@@ -1400,6 +1401,29 @@ public class Tests {
         findsNothing("string literal", rule, file, "String note = \"MessageDigest.getInstance(\\\"MD5\\\");\";");
         same("checks java", true, rule.checks(file));
         same("skips test files", false, rule.checks("src/test/java/HashUtilsTest.java"));
+    }
+
+    private static void insecureRandom() {
+        Rule rule = new InsecureRandomRule();
+        String file = "src/main/java/TokenService.java";
+        finds("otp from Random", rule, file,
+                "String otp = String.valueOf(new Random().nextInt(999999));", 1);
+        finds("token random field", rule, file,
+                "Random tokenRandom = new Random();", 1);
+        finds("password with seed", rule, file,
+                "String password = String.valueOf(new Random(seed).nextLong());", 1);
+        finds("secret uppercase", rule, file,
+                "var SECRET_RANDOM = new Random();", 1);
+        findsNothing("SecureRandom", rule, file,
+                "SecureRandom tokenRandom = new SecureRandom();");
+        findsNothing("dice roll", rule, file,
+                "int dice = new Random().nextInt(6);");
+        findsNothing("keyword in comment", rule, file,
+                "int dice = new Random().nextInt(6); // not a token");
+        findsNothing("keyword in string", rule, file,
+                "String label = \"token\"; int dice = new Random().nextInt(6);");
+        same("checks java", true, rule.checks(file));
+        same("skips test files", false, rule.checks("src/test/java/TokenServiceTest.java"));
     }
 
     private static void errorMessage() {

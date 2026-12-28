@@ -989,3 +989,19 @@ if (config == null) {
 ```
 
 Throw an exception and let the caller or Spring handle it. To shut the application down on purpose, use `SpringApplication.exit(context)`.
+
+## insecure-random
+
+`java.util.Random` is predictable, so a token, OTP or password made with it can be guessed. `java.security.SecureRandom` should be used instead.
+
+**Before**
+
+```java
+String otp = String.valueOf(new Random().nextInt(999999));
+```
+
+**After**
+
+```java
+String otp = String.valueOf(new SecureRandom().nextInt(999999));
+```
