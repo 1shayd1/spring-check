@@ -89,13 +89,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: Siddardha-CH/spring-check@v0.4.1
+      - uses: Siddardha-CH/spring-check@v0.5.0
 ```
 
 If your Spring project is in a subfolder, add its path:
 
 ```yaml
-      - uses: Siddardha-CH/spring-check@v0.4.1
+      - uses: Siddardha-CH/spring-check@v0.5.0
         with:
           path: backend
 ```
@@ -107,7 +107,7 @@ The check fails if it finds a problem.
 To report problems without failing the build, set `fail-on-problems` to `false` (it defaults to `true`):
 
 ```yaml
-      - uses: Siddardha-CH/spring-check@v0.4.1
+      - uses: Siddardha-CH/spring-check@v0.5.0
         with:
           fail-on-problems: false
 ```
@@ -140,13 +140,13 @@ java -cp out springcheck.Main --changed-since origin/main ../my-project
 
 The ref belongs to the project being checked. This checks whole files that differ from the ref, including staged and unstaged edits, plus untracked files that Git does not ignore. Deleted files are skipped. Use `HEAD` for local edits only. A missing Git executable, missing ref or folder outside a repository gives exit code 2.
 
-For pull requests, fetch the base branch and pass its ref to the Action. This input is available on `main` after v0.4.1.
+For pull requests, fetch the base branch and pass its ref to the Action. This input needs v0.5.0 or later.
 
 ```yaml
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: Siddardha-CH/spring-check@main
+      - uses: Siddardha-CH/spring-check@v0.5.0
         with:
           changed-since: origin/${{ github.base_ref }}
 ```
@@ -199,7 +199,7 @@ jobs:
           distribution: temurin
           java-version: 17
       - name: Get Spring Check
-        run: git clone --depth 1 --branch v0.4.1 https://github.com/Siddardha-CH/spring-check.git "$RUNNER_TEMP/spring-check"
+        run: git clone --depth 1 --branch v0.5.0 https://github.com/Siddardha-CH/spring-check.git "$RUNNER_TEMP/spring-check"
       - name: Compile Spring Check
         run: javac -d "$RUNNER_TEMP/classes" "$RUNNER_TEMP"/spring-check/src/springcheck/*.java
       - name: Run Spring Check
@@ -211,7 +211,7 @@ jobs:
           sarif_file: spring-check.sarif
 ```
 
-The run step fails when problems are found, as the Action does. The upload step still runs, so the alerts appear anyway. As with JSON, stdout holds only the file and the counts go to stderr. `--list-rules` does not take `--format sarif`; that combination prints an error and exits with code 2. Code scanning must be enabled for the repository. The workflow clones the v0.4.1 tag; `--format sarif` needs v0.3.0 or later. Pull requests from forks get a read-only token, so the upload cannot write their alerts.
+The run step fails when problems are found, as the Action does. The upload step still runs, so the alerts appear anyway. As with JSON, stdout holds only the file and the counts go to stderr. `--list-rules` does not take `--format sarif`; that combination prints an error and exits with code 2. Code scanning must be enabled for the repository. The workflow clones the v0.5.0 tag; `--format sarif` needs v0.3.0 or later. Pull requests from forks get a read-only token, so the upload cannot write their alerts.
 
 ## Ignoring a line
 

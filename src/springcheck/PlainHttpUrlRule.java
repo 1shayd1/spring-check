@@ -10,7 +10,7 @@ import java.util.regex.Pattern;
 public class PlainHttpUrlRule implements Rule {
 
     private static final Pattern HTTP_URL = Pattern.compile(
-            "\\bhttp://(\\[[^\\]]+\\]|[^/:?#\\s\"'<>]+)",
+            "\\bhttp://(\\[[^\\]]+\\]|[^/:?#\\s\"'<>]+)([^\\s\"'<>]*)",
             Pattern.CASE_INSENSITIVE
     );
 
@@ -21,8 +21,15 @@ public class PlainHttpUrlRule implements Rule {
             "[::1]",
             "www.w3.org",
             "xml.org",
-            "schemas.xmlsoap.org"
+            "schemas.xmlsoap.org",
+            "schema.org"
     );
+
+    // Names of XML features, namespaces and schemas, which are never requested as a page
+    private static final Pattern NAME_PATH = Pattern.compile("/(xml|ns|schemas?)/|\\.(dtd|xsd)$|#$");
+
+    // A value for the API docs, such as @Schema(example = "http://...")
+    private static final Pattern EXAMPLE = Pattern.compile("\\bexample\\s*=\\s*$");
 
     @Override
     public String name() {
@@ -45,6 +52,7 @@ public class PlainHttpUrlRule implements Rule {
 
         StringBuilder literal = new StringBuilder();
         int literalLine = 0;
+        boolean example = false;
 
         for (int i = 0; i < lines.size(); i++) {
             String line = lines.get(i);
@@ -64,7 +72,7 @@ public class PlainHttpUrlRule implements Rule {
                             && line.charAt(j + 2) == '"') {
 
                         checkLiteral(file, literalLine,
-                                literal.toString(), problems);
+                                literal.toString(), example, problems);
 
                         literal.setLength(0);
                         inTextBlock = false;
@@ -92,7 +100,7 @@ public class PlainHttpUrlRule implements Rule {
                         j++;
                     } else if (inString && c == '"') {
                         checkLiteral(file, literalLine,
-                                literal.toString(), problems);
+                                literal.toString(), example, problems);
 
                         literal.setLength(0);
                         inString = false;
@@ -121,6 +129,7 @@ public class PlainHttpUrlRule implements Rule {
 
                     inTextBlock = true;
                     literalLine = i + 1;
+                    example = EXAMPLE.matcher(line.substring(0, j)).find();
                     literal.setLength(0);
                     j += 2;
                     continue;
@@ -130,6 +139,7 @@ public class PlainHttpUrlRule implements Rule {
                 if (c == '"') {
                     inString = true;
                     literalLine = i + 1;
+                    example = EXAMPLE.matcher(line.substring(0, j)).find();
                     literal.setLength(0);
                 } else if (c == '\'') {
                     inChar = true;
@@ -150,7 +160,7 @@ public class PlainHttpUrlRule implements Rule {
 
         // Handle a text block that reaches the end of the file
         if (inTextBlock) {
-            checkLiteral(file, literalLine, literal.toString(), problems);
+            checkLiteral(file, literalLine, literal.toString(), example, problems);
         }
         return problems;
     }
@@ -159,14 +169,20 @@ public class PlainHttpUrlRule implements Rule {
             String file,
             int startLine,
             String value,
+            boolean example,
             List<Problem> problems) {
+
+        // A URL inside a longer text, such as a license, is not an address that the code calls
+        if (example || !value.strip().toLowerCase(Locale.ROOT).startsWith("http://")) {
+            return;
+        }
 
         Matcher matcher = HTTP_URL.matcher(value);
 
         while (matcher.find()) {
             String host = matcher.group(1).toLowerCase(Locale.ROOT);
 
-            if (isExcludedHost(host)) {
+            if (isExcludedHost(host) || NAME_PATH.matcher(matcher.group(2)).find()) {
                 continue;
             }
 
@@ -192,6 +208,7 @@ public class PlainHttpUrlRule implements Rule {
         return normalizedHost.contains("%")
                 || normalizedHost.contains("$")
                 || !normalizedHost.contains(".")
+                || normalizedHost.startsWith("schemas.")
                 || EXCLUDED_HOSTS.contains(normalizedHost);
     }
 }

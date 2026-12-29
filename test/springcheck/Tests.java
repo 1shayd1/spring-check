@@ -1015,7 +1015,7 @@ public class Tests {
             System.setOut(original);
         }
         same("version prints one line and scans nothing, even with other arguments",
-                "spring-check 0.4.1\nspring-check 0.4.1\nspring-check 0.4.1\n",
+                "spring-check 0.5.0\nspring-check 0.5.0\nspring-check 0.5.0\n",
                 captured.toString().replace("\r\n", "\n"));
     }
 
@@ -1957,6 +1957,16 @@ public class Tests {
         // IPv6 loopback and local service names should be ignored
         findsNothing("IPv6 loopback", rule, file, "String url = \"http://[::1]:8080\";");
         findsNothing("local service name", rule, file, "String url = \"http://user-service/api\";");
+        // Names that look like a URL are never requested
+        findsNothing("Xerces feature", rule, file, "factory.setFeature(\"http://apache.org/xml/features/disallow-doctype-decl\", true);");
+        findsNothing("namespace that ends with a hash", rule, file, "String ns = \"http://spdx.org/rdf/terms#\";");
+        findsNothing("namespace path", rule, file, "uris.put(\"dbchangelog\", \"http://www.liquibase.org/xml/ns/dbchangelog\");");
+        findsNothing("DTD", rule, file, "setOutputProperty(DOCTYPE_SYSTEM, \"http://example.org/dwr20.dtd\");");
+        findsNothing("schemas host", rule, file, "String ns = \"http://schemas.openxmlformats.org/package/2006\";");
+        findsNothing("URL inside a text", rule, file, "String license = \"obtain one at http://mozilla.org/MPL/2.0/.\";");
+        findsNothing("example for the API docs", rule, file, "@Schema(description = \"Package url\", example = \"http://example.org/fw/1\")");
+        finds("URL after an example", rule, file, "@Schema(example = \"http://example.org\")\nString url = \"http://api.partner.io\";", 2);
+        finds("path that only starts like a name", rule, file, "String url = \"http://api.partner.io/xmlexport\";", 1);
     }
 
     private static void weakBcrypt() {
