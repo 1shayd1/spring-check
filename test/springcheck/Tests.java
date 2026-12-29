@@ -58,6 +58,7 @@ public class Tests {
         objectMapperInMethod();
         openInView();
         circularReferences();
+        beanOverriding();
         debugLogging();
         dataOnEntity();
         showSql();
@@ -76,13 +77,17 @@ public class Tests {
         unlimitedUpload();
         secretInLog();
         autowiredStatic();
+        headersDisabled();
         missingFolder();
         optionalPrimitiveParam();
         healthDetails();
         csrfDisabled();
+        queryWithoutModifying();
         optionalField();
         readOnlyWrite();
+        weakBcrypt();
         enableWebMvc();
+        plainHttpUrl();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) {
             System.exit(1);
@@ -1188,6 +1193,31 @@ public class Tests {
         same("circular skips Java", false, rule.checks("src/main/java/Application.java"));
     }
 
+    private static void beanOverriding() {
+        Rule rule = new BeanOverridingRule();
+        String file = "src/main/resources/application.properties";
+        String key = "spring.main.allow-bean-definition-overriding";
+        finds("bean overriding enabled", rule, file, "server.port=8080\n" + key + "=true", 2);
+        finds("bean overriding with spaces", rule, file, "  " + key + " = TRUE ", 1);
+        finds("bean overriding with colon", rule, file, key + ": true", 1);
+        finds("bean overriding with whitespace separator", rule, file, key + "\ttrue", 1);
+        findsNothing("bean overriding disabled", rule, file, key + "=false");
+        findsNothing("bean overriding commented out", rule, file, "# " + key + "=true\n!" + key + "=true");
+        findsNothing("bean overriding similar keys", rule, file, "other." + key + "=true\n" + key + "-extra=true");
+        findsNothing("bean overriding invalid value", rule, file, key + "=truex");
+        findsNothing("bean overriding with trailing text", rule, file, key + "=true # example");
+        findsNothing("bean overriding in continued value", rule, file, "note=example\\\n" + key + "=true");
+        finds("bean overriding after escaped backslash", rule, file, "note=example\\\\\n" + key + "=true", 2);
+        finds("bean overriding after comment", rule, file, "# example\\\n" + key + "=true", 2);
+        same("checks application properties", true, rule.checks(file));
+        same("checks profile properties", true, rule.checks("config/application-prod.properties"));
+        same("checks bootstrap properties", true, rule.checks("bootstrap.properties"));
+        same("skips bean overriding in tests", false, rule.checks("src/test/resources/application.properties"));
+        same("skips other properties", false, rule.checks("config/other.properties"));
+        same("skips bean overriding in yaml", false, rule.checks("application.yaml"));
+        same("skips bean overriding in yml", false, rule.checks("bootstrap-dev.yml"));
+    }
+
     private static void healthDetails() {
         Rule rule = new HealthDetailsRule();
         String file = "src/main/resources/application.properties";
@@ -1663,6 +1693,25 @@ public class Tests {
         same("skips test java files", false, rule.checks("src/test/java/LoginServiceTest.java"));
         same("checks service files", true, rule.checks(file));
     }
+  
+    private static void headersDisabled() {
+        Rule rule = new HeadersDisabledRule();
+        String file = "src/main/java/SecurityConfig.java";
+        same("headers disabled rule name", "headers-disabled", rule.name());
+        finds("headers disabled chained", rule, file, "http.headers().disable();", 1);
+        finds("headers disabled lambda", rule, file, "http.headers(headers -> headers.disable());", 1);
+        finds("headers disabled method reference", rule, file, "http.headers(AbstractHttpConfigurer::disable);", 1);
+        findsNothing("headers frame options configured", rule, file,
+                "http.headers(headers -> headers.frameOptions(frame -> frame.sameOrigin()));");
+        findsNothing("frame options disabled lambda", rule, file,
+                "http.headers(headers -> headers.frameOptions(frame -> frame.disable()));");
+        findsNothing("frame options disabled chained", rule, file,
+                "http.headers().frameOptions().disable();");
+        findsNothing("commented out", rule, file, "// http.headers().disable();");
+        findsNothing("in a string", rule, file, "String s = \"http.headers().disable();\";");
+        same("checks production java", true, rule.checks(file));
+        same("skips test files", false, rule.checks("src/test/java/SecurityConfigTest.java"));
+       }
     private static void csrfDisabled() {
         Rule rule = new CsrfDisabledRule();
         String file = "src/main/java/SecurityConfig.java";
@@ -1747,4 +1796,100 @@ public class Tests {
         same("skips test java files", false, rule.checks("src/test/java/UserTest.java"));
         same("checks main java files", true, rule.checks(file));
     }
+
+    private static void queryWithoutModifying() {
+        Rule rule = new QueryWithoutModifyingRule();
+        String file = "src/main/java/UserRepository.java";
+        String jpaImport = "import org.springframework.data.jpa.repository.Query;\n";
+
+        finds("delete query without modifying", rule, file,
+                jpaImport + "@Query(\"delete from User u where u.active = false\")\nint deleteInactive();", 2);
+        finds("update query without modifying", rule, file,
+                jpaImport + "@Query(\"UPDATE User u SET u.active = false\")\nint deactivate();", 2);
+        finds("insert native query without modifying", rule, file,
+                jpaImport + "@Query(value = \"insert into audit_log(msg) values (:msg)\", nativeQuery = true)\nvoid log(String msg);", 2);
+        finds("query on next line", rule, file,
+                jpaImport + "@Query(\n    \"delete from User u where u.active = false\"\n)\nint deleteInactive();", 2);
+        finds("text block query", rule, file,
+                jpaImport + "@Query(\"\"\"\n    DELETE FROM User u\n    WHERE u.active = false\n    \"\"\")\nint deleteInactive();", 2);
+        finds("concatenated query string", rule, file,
+                jpaImport + "@Query(\"delete from User u \" + \"where u.active = false\")\nint deleteInactive();", 2);
+        finds("update setting field named value", rule, file,
+                jpaImport + "@Query(\"update Setting s set s.value = :v\")\nint updateValue(String v);", 2);
+        finds("modifying on previous method before same-line semicolon", rule, file,
+                jpaImport + "@Modifying @Query(\"delete from A a\")\nint first(); @Query(\"delete from B b\")\nint second();", 3);
+
+        findsNothing("modifying above query", rule, file,
+                jpaImport + "@Modifying\n@Query(\"delete from User u where u.active = false\")\nint deleteInactive();");
+        findsNothing("modifying below query", rule, file,
+                jpaImport + "@Query(\"delete from User u where u.active = false\")\n@Modifying\nint deleteInactive();");
+        findsNothing("modifying with options", rule, file,
+                jpaImport + "@Modifying(clearAutomatically = true)\n@Query(\"update User u set u.active = false\")\nint deactivate();");
+        findsNothing("select query", rule, file,
+                jpaImport + "@Query(\"select u from User u where u.active = true\")\nList<User> findActive();");
+        findsNothing("select with updatedAt field", rule, file,
+                jpaImport + "@Query(\"select u.updatedAt from User u\")\nList<Instant> findDates();");
+        findsNothing("native delete with RETURNING", rule, file,
+                jpaImport + "@Query(value = \"DELETE FROM tokens WHERE id = :id RETURNING *\", nativeQuery = true)\nToken deleteAndReturn(Long id);");
+        findsNothing("non-JPA R2DBC repository", rule, file,
+                "import org.springframework.data.r2dbc.repository.Query;\n@Query(\"delete from users\")\nMono<Void> deleteAll();");
+        findsNothing("commented out query", rule, file,
+                jpaImport + "// @Query(\"delete from User u\")\nint deleteInactive();");
+        same("skips test java files", false, rule.checks("src/test/java/UserRepositoryTest.java"));
+        same("checks main java files", true, rule.checks(file));
+    }
+
+    private static void plainHttpUrl() {
+        Rule rule = new PlainHttpUrlRule();
+        String file = "src/main/java/PaymentService.java";
+        // External HTTP URLs
+        finds("external payment URL", rule, file, "String url = \"http://payments.example.com/api\";", 1);
+        finds("external partner URL", rule, file, "String url = \"http://api.partner.io/v1\";", 1);
+        // HTTPS should not be detected
+        findsNothing("HTTPS URL", rule, file, "String url = \"https://payments.example.com/api\";");
+        // Local addresses should not be detected
+        findsNothing("localhost", rule, file, "String url = \"http://localhost:8080\";");
+        findsNothing("loopback", rule, file, "String url = \"http://127.0.0.1:9000\";");
+        findsNothing("zero address", rule, file, "String url = \"http://0.0.0.0\";");
+        // Comments should not be detected
+        findsNothing("single line comment", rule, file, "// String url = \"http://old.example.com\";");
+        findsNothing("block comment", rule, file, "/* String url = \"http://old.example.com\"; */");
+        // XML namespaces and schemas should not be detected
+        findsNothing("W3C schema", rule, file, "String schema = \"http://www.w3.org/2001/XMLSchema\";");
+        findsNothing("XML SAX feature", rule, file, "String feature = \"http://xml.org/sax/features/external-general-entities\";");
+        findsNothing("SOAP schema", rule, file, "String schema = \"http://schemas.xmlsoap.org/example\";");
+        // File selection
+        same("checks Java files", true, rule.checks("src/main/java/PaymentService.java"));
+        same("skips non-Java files", false, rule.checks("src/main/resources/application.properties"));
+        same("skips test files", false, rule.checks("src/test/java/PaymentServiceTest.java"));
+        same("multiple URLs in one string", 2, rule.run(file, List.of("String urls = \"http://one.example.com http://two.example.com\";")).size());
+        finds("URL in Java text block", rule, file, "String url = \"\"\"\nhttp://payments.example.com\n\"\"\";", 2);
+        findsNothing("multiline block comment", rule, file, "/*\nhttp://old.example.com\n*/");
+        findsNothing("XML namespace with uppercase host", rule, file, "String schema = \"http://WWW.W3.ORG/2001/XMLSchema\";");
+        // Dynamic hosts should be ignored
+        findsNothing("formatted host", rule, file, "String url = String.format(\"http://%s:%d\", host, port);");
+        findsNothing("variable host", rule, file, "String url = \"http://${host}/api\";");
+        // IPv6 loopback and local service names should be ignored
+        findsNothing("IPv6 loopback", rule, file, "String url = \"http://[::1]:8080\";");
+        findsNothing("local service name", rule, file, "String url = \"http://user-service/api\";");
+    }
+
+    private static void weakBcrypt() {
+        Rule rule = new WeakBcryptRule();
+        String file = "src/main/java/SecurityConfig.java";
+        same("weak bcrypt rule name", "weak-bcrypt", rule.name());
+        finds("strength 4", rule, file, "new BCryptPasswordEncoder(4);", 1);
+        finds("version and strength 8", rule, file, "new BCryptPasswordEncoder(BCryptVersion.$2B, 8);", 1);
+        finds("strength 9", rule, file, "new BCryptPasswordEncoder(9);", 1);
+        findsNothing("default constructor", rule, file, "new BCryptPasswordEncoder();");
+        findsNothing("strength 10", rule, file, "new BCryptPasswordEncoder(10);");
+        findsNothing("strength 12", rule, file, "new BCryptPasswordEncoder(12);");
+        findsNothing("variable strength", rule, file, "new BCryptPasswordEncoder(strength);");
+        findsNothing("default sentinel -1", rule, file, "new BCryptPasswordEncoder(-1);");
+        findsNothing("commented out", rule, file, "// new BCryptPasswordEncoder(4);");
+        findsNothing("in a string", rule, file, "String s = \"new BCryptPasswordEncoder(4);\";");
+        same("checks production java", true, rule.checks(file));
+        same("skips test files", false, rule.checks("src/test/java/SecurityConfigTest.java"));
+    }
+
 }
