@@ -62,6 +62,7 @@ It is plain Java with no libraries, and it needs no API key. Your code is never 
 | [`readonly-write`](docs/rules.md#readonly-write) | A potential write method annotated with `@Transactional(readOnly = true)`, which may prevent changes from being flushed |
 | [`insecure-random`](docs/rules.md#insecure-random) | `java.util.Random` used for a token, OTP or password, which can be guessed; use `SecureRandom` instead |
 | `tls-checks-off` | TLS certificate checks turned off with `InsecureTrustManagerFactory`, `NoopHostnameVerifier` or `TrustAllStrategy`, so anyone on the network can pretend to be the other server |
+| `jackson-default-typing` | Jackson `enableDefaultTyping()` or `activateDefaultTyping` with `LaissezFaireSubTypeValidator`, which lets outside JSON choose the class to create; use a `BasicPolymorphicTypeValidator` or `@JsonTypeInfo` instead |
 
 A default value counts too: `${API_KEY:my-real-key}` still puts the key in your repo.
 
