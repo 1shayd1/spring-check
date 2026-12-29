@@ -81,6 +81,7 @@ public class Tests {
         optionalPrimitiveParam();
         healthDetails();
         csrfDisabled();
+        queryWithoutModifying();
         optionalField();
         readOnlyWrite();
         weakBcrypt();
@@ -1769,6 +1770,47 @@ public class Tests {
         same("checks main java files", true, rule.checks(file));
     }
 
+    private static void queryWithoutModifying() {
+        Rule rule = new QueryWithoutModifyingRule();
+        String file = "src/main/java/UserRepository.java";
+        String jpaImport = "import org.springframework.data.jpa.repository.Query;\n";
+
+        finds("delete query without modifying", rule, file,
+                jpaImport + "@Query(\"delete from User u where u.active = false\")\nint deleteInactive();", 2);
+        finds("update query without modifying", rule, file,
+                jpaImport + "@Query(\"UPDATE User u SET u.active = false\")\nint deactivate();", 2);
+        finds("insert native query without modifying", rule, file,
+                jpaImport + "@Query(value = \"insert into audit_log(msg) values (:msg)\", nativeQuery = true)\nvoid log(String msg);", 2);
+        finds("query on next line", rule, file,
+                jpaImport + "@Query(\n    \"delete from User u where u.active = false\"\n)\nint deleteInactive();", 2);
+        finds("text block query", rule, file,
+                jpaImport + "@Query(\"\"\"\n    DELETE FROM User u\n    WHERE u.active = false\n    \"\"\")\nint deleteInactive();", 2);
+        finds("concatenated query string", rule, file,
+                jpaImport + "@Query(\"delete from User u \" + \"where u.active = false\")\nint deleteInactive();", 2);
+        finds("update setting field named value", rule, file,
+                jpaImport + "@Query(\"update Setting s set s.value = :v\")\nint updateValue(String v);", 2);
+        finds("modifying on previous method before same-line semicolon", rule, file,
+                jpaImport + "@Modifying @Query(\"delete from A a\")\nint first(); @Query(\"delete from B b\")\nint second();", 3);
+
+        findsNothing("modifying above query", rule, file,
+                jpaImport + "@Modifying\n@Query(\"delete from User u where u.active = false\")\nint deleteInactive();");
+        findsNothing("modifying below query", rule, file,
+                jpaImport + "@Query(\"delete from User u where u.active = false\")\n@Modifying\nint deleteInactive();");
+        findsNothing("modifying with options", rule, file,
+                jpaImport + "@Modifying(clearAutomatically = true)\n@Query(\"update User u set u.active = false\")\nint deactivate();");
+        findsNothing("select query", rule, file,
+                jpaImport + "@Query(\"select u from User u where u.active = true\")\nList<User> findActive();");
+        findsNothing("select with updatedAt field", rule, file,
+                jpaImport + "@Query(\"select u.updatedAt from User u\")\nList<Instant> findDates();");
+        findsNothing("native delete with RETURNING", rule, file,
+                jpaImport + "@Query(value = \"DELETE FROM tokens WHERE id = :id RETURNING *\", nativeQuery = true)\nToken deleteAndReturn(Long id);");
+        findsNothing("non-JPA R2DBC repository", rule, file,
+                "import org.springframework.data.r2dbc.repository.Query;\n@Query(\"delete from users\")\nMono<Void> deleteAll();");
+        findsNothing("commented out query", rule, file,
+                jpaImport + "// @Query(\"delete from User u\")\nint deleteInactive();");
+        same("skips test java files", false, rule.checks("src/test/java/UserRepositoryTest.java"));
+        same("checks main java files", true, rule.checks(file));
+    }
 
     private static void plainHttpUrl() {
         Rule rule = new PlainHttpUrlRule();

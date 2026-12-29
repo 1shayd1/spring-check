@@ -65,6 +65,7 @@ It is plain Java with no libraries, and it needs no API key. Your code is never 
 | [`weak-bcrypt`](docs/rules.md#weak-bcrypt) | `new BCryptPasswordEncoder(...)` with a strength below 10 (excluding `-1`, which uses the default). |
 | [`insecure-random`](docs/rules.md#insecure-random) | `java.util.Random` used for a token, OTP or password, which can be guessed; use `SecureRandom` instead |
 | `tls-checks-off` | TLS certificate checks turned off with `InsecureTrustManagerFactory`, `NoopHostnameVerifier` or `TrustAllStrategy`, so anyone on the network can pretend to be the other server |
+| `query-without-modifying` | A Spring Data JPA `@Query` that runs `UPDATE`, `DELETE` or `INSERT` without `@Modifying`, which fails when called |
 | `plain-http-url` | Detects external HTTP URLs in Java string literals. |
 
 A default value counts too: `${API_KEY:my-real-key}` still puts the key in your repo.
