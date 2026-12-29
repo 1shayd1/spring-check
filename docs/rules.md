@@ -1084,6 +1084,24 @@ String otp = String.valueOf(new Random().nextInt(999999));
 String otp = String.valueOf(new SecureRandom().nextInt(999999));
 ```
 
+## insecure-session-cookie
+
+With `server.servlet.session.cookie.secure=false`, the browser sends the session cookie over plain `http://` too, where it can be read on the network.
+
+**Before**
+
+```properties
+server.servlet.session.cookie.secure=false
+```
+
+**After**
+
+```properties
+server.servlet.session.cookie.secure=true
+```
+
+The rule checks `.properties` settings files (`application*.properties` and `bootstrap*.properties`), not YAML.
+
 ## cookie-http-only-off
 
 `server.servlet.session.cookie.http-only=false` lets JavaScript on the page read the session cookie. If the page has an XSS bug, an attacker can then steal the session.

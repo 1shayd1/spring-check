@@ -73,6 +73,7 @@ public class Tests {
         weakHash();
         insecureRandom();
         tlsChecksOff();
+        insecureSessionCookie();
         errorMessage();
         staticValue();
         unlimitedUpload();
@@ -1625,6 +1626,33 @@ public class Tests {
                 "String note = \"TrustAllStrategy.INSTANCE\";");
         same("checks java", true, rule.checks(file));
         same("skips test files", false, rule.checks("src/test/java/HttpClientConfigTest.java"));
+    }
+
+    private static void insecureSessionCookie() {
+        Rule rule = new InsecureSessionCookieRule();
+        String file = "src/main/resources/application.properties";
+        finds("session cookie not secure", rule, file,
+                "server.servlet.session.cookie.secure=false", 1);
+        finds("spaces and uppercase FALSE", rule, file,
+                "server.servlet.session.cookie.secure = FALSE", 1);
+        finds("colon separator with trailing comment", rule, file,
+                "server.servlet.session.cookie.secure: false # local only", 1);
+        findsNothing("session cookie secure", rule, file,
+                "server.servlet.session.cookie.secure=true");
+        findsNothing("commented out", rule, file,
+                "# server.servlet.session.cookie.secure=false");
+        findsNothing("other cookie setting", rule, file,
+                "server.servlet.session.cookie.http-only=false");
+        findsNothing("not a boolean false", rule, file,
+                "server.servlet.session.cookie.secure=falsex");
+        same("checks application.properties", true, rule.checks(file));
+        same("checks application-prod.properties", true,
+                rule.checks("src/main/resources/application-prod.properties"));
+        same("checks bootstrap.properties", true, rule.checks("bootstrap.properties"));
+        same("skips yaml for now", false, rule.checks("src/main/resources/application.yml"));
+        same("skips test settings", false,
+                rule.checks("src/test/resources/application.properties"));
+        same("skips unrelated configuration", false, rule.checks("other.properties"));
     }
 
     private static void errorMessage() {
