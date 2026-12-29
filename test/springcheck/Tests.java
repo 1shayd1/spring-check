@@ -58,6 +58,7 @@ public class Tests {
         objectMapperInMethod();
         openInView();
         circularReferences();
+        beanOverriding();
         debugLogging();
         dataOnEntity();
         showSql();
@@ -75,12 +76,14 @@ public class Tests {
         unlimitedUpload();
         secretInLog();
         autowiredStatic();
+        headersDisabled();
         missingFolder();
         optionalPrimitiveParam();
         healthDetails();
         csrfDisabled();
         optionalField();
         readOnlyWrite();
+        weakBcrypt();
         enableWebMvc();
         plainHttpUrl();
         System.out.println(passed + " passed, " + failed + " failed");
@@ -1188,6 +1191,31 @@ public class Tests {
         same("circular skips Java", false, rule.checks("src/main/java/Application.java"));
     }
 
+    private static void beanOverriding() {
+        Rule rule = new BeanOverridingRule();
+        String file = "src/main/resources/application.properties";
+        String key = "spring.main.allow-bean-definition-overriding";
+        finds("bean overriding enabled", rule, file, "server.port=8080\n" + key + "=true", 2);
+        finds("bean overriding with spaces", rule, file, "  " + key + " = TRUE ", 1);
+        finds("bean overriding with colon", rule, file, key + ": true", 1);
+        finds("bean overriding with whitespace separator", rule, file, key + "\ttrue", 1);
+        findsNothing("bean overriding disabled", rule, file, key + "=false");
+        findsNothing("bean overriding commented out", rule, file, "# " + key + "=true\n!" + key + "=true");
+        findsNothing("bean overriding similar keys", rule, file, "other." + key + "=true\n" + key + "-extra=true");
+        findsNothing("bean overriding invalid value", rule, file, key + "=truex");
+        findsNothing("bean overriding with trailing text", rule, file, key + "=true # example");
+        findsNothing("bean overriding in continued value", rule, file, "note=example\\\n" + key + "=true");
+        finds("bean overriding after escaped backslash", rule, file, "note=example\\\\\n" + key + "=true", 2);
+        finds("bean overriding after comment", rule, file, "# example\\\n" + key + "=true", 2);
+        same("checks application properties", true, rule.checks(file));
+        same("checks profile properties", true, rule.checks("config/application-prod.properties"));
+        same("checks bootstrap properties", true, rule.checks("bootstrap.properties"));
+        same("skips bean overriding in tests", false, rule.checks("src/test/resources/application.properties"));
+        same("skips other properties", false, rule.checks("config/other.properties"));
+        same("skips bean overriding in yaml", false, rule.checks("application.yaml"));
+        same("skips bean overriding in yml", false, rule.checks("bootstrap-dev.yml"));
+    }
+
     private static void healthDetails() {
         Rule rule = new HealthDetailsRule();
         String file = "src/main/resources/application.properties";
@@ -1637,6 +1665,25 @@ public class Tests {
         same("skips test java files", false, rule.checks("src/test/java/LoginServiceTest.java"));
         same("checks service files", true, rule.checks(file));
     }
+  
+    private static void headersDisabled() {
+        Rule rule = new HeadersDisabledRule();
+        String file = "src/main/java/SecurityConfig.java";
+        same("headers disabled rule name", "headers-disabled", rule.name());
+        finds("headers disabled chained", rule, file, "http.headers().disable();", 1);
+        finds("headers disabled lambda", rule, file, "http.headers(headers -> headers.disable());", 1);
+        finds("headers disabled method reference", rule, file, "http.headers(AbstractHttpConfigurer::disable);", 1);
+        findsNothing("headers frame options configured", rule, file,
+                "http.headers(headers -> headers.frameOptions(frame -> frame.sameOrigin()));");
+        findsNothing("frame options disabled lambda", rule, file,
+                "http.headers(headers -> headers.frameOptions(frame -> frame.disable()));");
+        findsNothing("frame options disabled chained", rule, file,
+                "http.headers().frameOptions().disable();");
+        findsNothing("commented out", rule, file, "// http.headers().disable();");
+        findsNothing("in a string", rule, file, "String s = \"http.headers().disable();\";");
+        same("checks production java", true, rule.checks(file));
+        same("skips test files", false, rule.checks("src/test/java/SecurityConfigTest.java"));
+       }
     private static void csrfDisabled() {
         Rule rule = new CsrfDisabledRule();
         String file = "src/main/java/SecurityConfig.java";
@@ -1757,4 +1804,23 @@ public class Tests {
         findsNothing("IPv6 loopback", rule, file, "String url = \"http://[::1]:8080\";");
         findsNothing("local service name", rule, file, "String url = \"http://user-service/api\";");
     }
+
+    private static void weakBcrypt() {
+        Rule rule = new WeakBcryptRule();
+        String file = "src/main/java/SecurityConfig.java";
+        same("weak bcrypt rule name", "weak-bcrypt", rule.name());
+        finds("strength 4", rule, file, "new BCryptPasswordEncoder(4);", 1);
+        finds("version and strength 8", rule, file, "new BCryptPasswordEncoder(BCryptVersion.$2B, 8);", 1);
+        finds("strength 9", rule, file, "new BCryptPasswordEncoder(9);", 1);
+        findsNothing("default constructor", rule, file, "new BCryptPasswordEncoder();");
+        findsNothing("strength 10", rule, file, "new BCryptPasswordEncoder(10);");
+        findsNothing("strength 12", rule, file, "new BCryptPasswordEncoder(12);");
+        findsNothing("variable strength", rule, file, "new BCryptPasswordEncoder(strength);");
+        findsNothing("default sentinel -1", rule, file, "new BCryptPasswordEncoder(-1);");
+        findsNothing("commented out", rule, file, "// new BCryptPasswordEncoder(4);");
+        findsNothing("in a string", rule, file, "String s = \"new BCryptPasswordEncoder(4);\";");
+        same("checks production java", true, rule.checks(file));
+        same("skips test files", false, rule.checks("src/test/java/SecurityConfigTest.java"));
+    }
+
 }
