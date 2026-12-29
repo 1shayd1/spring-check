@@ -66,6 +66,7 @@ It is plain Java with no libraries, and it needs no API key. Your code is never 
 | [`insecure-random`](docs/rules.md#insecure-random) | `java.util.Random` used for a token, OTP or password, which can be guessed; use `SecureRandom` instead |
 | `cacheable-void` | `@Cacheable` on a `void` method, which has no result to cache, so Spring stores `null` and skips the method for the same arguments |
 | `tls-checks-off` | TLS certificate checks turned off with `InsecureTrustManagerFactory`, `NoopHostnameVerifier` or `TrustAllStrategy`, so anyone on the network can pretend to be the other server |
+| [`cookie-http-only-off`](docs/rules.md#cookie-http-only-off) | `server.servlet.session.cookie.http-only=false`, which lets JavaScript read the session cookie |
 | `format-in-log` | `String.format(...)` inside a log call, which formats the message by hand even when that log level is off; use the logger's `{}` placeholders instead |
 | `cached-thread-pool` | `Executors.newCachedThreadPool()` creates an unbounded thread pool; use a fixed thread pool or a `ThreadPoolTaskExecutor` with a maximum size |
 | `query-without-modifying` | A Spring Data JPA `@Query` that runs `UPDATE`, `DELETE` or `INSERT` without `@Modifying`, which fails when called |

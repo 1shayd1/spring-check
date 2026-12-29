@@ -1084,6 +1084,24 @@ String otp = String.valueOf(new Random().nextInt(999999));
 String otp = String.valueOf(new SecureRandom().nextInt(999999));
 ```
 
+## cookie-http-only-off
+
+`server.servlet.session.cookie.http-only=false` lets JavaScript on the page read the session cookie. If the page has an XSS bug, an attacker can then steal the session.
+
+**Before**
+
+```properties
+server.servlet.session.cookie.http-only=false
+```
+
+**After**
+
+```properties
+server.servlet.session.cookie.http-only=true
+```
+
+Removing the setting also works, because `true` is the default.
+
 ## plain-http-url
 
 `http://` URLs to external hosts send requests and responses without encryption, which can expose sensitive information to interception. Use `https://` instead.

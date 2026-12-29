@@ -82,6 +82,7 @@ public class Tests {
         missingFolder();
         optionalPrimitiveParam();
         healthDetails();
+        cookieHttpOnlyOff();
         csrfDisabled();
         queryWithoutModifying();
         optionalField();
@@ -1272,6 +1273,28 @@ public class Tests {
         same("checks yaml", true, rule.checks("src/main/resources/application.yaml"));
         same("skips test settings", false, rule.checks("src/test/resources/application.properties"));
         same("skips java", false, rule.checks("src/main/java/Application.java"));
+    }
+
+    private static void cookieHttpOnlyOff() {
+        Rule rule = new CookieHttpOnlyOffRule();
+        String file = "src/main/resources/application.properties";
+        finds("http-only off", rule, file,
+                "server.servlet.session.cookie.http-only=false", 1);
+        finds("http-only off in nested yaml", rule, "application.yml",
+                "server:\n  servlet:\n    session:\n      cookie:\n        http-only: false", 5);
+        finds("http-only off on one yaml line", rule, "application-prod.yaml",
+                "server.servlet.session.cookie.http-only: \"false\" # todo", 1);
+        findsNothing("http-only on", rule, file,
+                "server.servlet.session.cookie.http-only=true");
+        findsNothing("secure off is a different setting", rule, file,
+                "server.servlet.session.cookie.secure=false");
+        findsNothing("http-only on in yaml", rule, "application.yml",
+                "        http-only: true");
+        findsNothing("commented http-only off", rule, file,
+                "# server.servlet.session.cookie.http-only=false");
+        same("cookie checks yaml", true, rule.checks("src/main/resources/application.yaml"));
+        same("cookie skips test settings", false, rule.checks("src/test/resources/application.properties"));
+        same("cookie skips java", false, rule.checks("src/main/java/Application.java"));
     }
 
     private static void debugLogging() {

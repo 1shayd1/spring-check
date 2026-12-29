@@ -58,6 +58,7 @@ public class Rules {
                 new WeakBcryptRule(),
                 new TlsChecksOffRule(),
                 new InsecureRandomRule(),
+                new CookieHttpOnlyOffRule(),
                 new CacheableVoidRule(),
                 new FormatInLogRule(),
                 new CachedThreadPoolRule(),
