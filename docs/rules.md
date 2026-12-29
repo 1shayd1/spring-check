@@ -1217,7 +1217,7 @@ MessageDigest digest = MessageDigest.getInstance("SHA-256");
 
 ## circular-references
 
-Two beans that depend on each other cannot be created, because Spring needs one finished before it can build the other. Break the cycle: move the shared logic into a third bean that both can use, so the dependency only points one way.
+Setting `spring.main.allow-circular-references=true` lets beans that depend on each other start anyway, which hides a design problem instead of fixing it. Remove the property and break the cycle: move the shared logic into a third bean that both can use, so the dependency only points one way.
 
 **Before**
 
@@ -1252,11 +1252,11 @@ class OrderLookup {
 }
 ```
 
-Turning on `spring.main.allow-circular-references` only hides the design problem. If you cannot restructure yet, injecting one side with `@Lazy` is a smaller stopgap than allowing cycles everywhere.
+If you cannot restructure yet, injecting one side with `@Lazy` is a smaller stopgap than allowing cycles everywhere.
 
 ## profile-in-profile-file
 
-A profile-specific file such as `application-dev.properties` is only loaded when that profile is already active, so setting `spring.profiles.active` inside it does nothing. Remove the line and activate the profile from outside the file.
+A profile-specific file such as `application-dev.properties` is only loaded when that profile is already active, so setting `spring.profiles.active` inside it is invalid and can prevent Spring Boot from starting. Remove the line and activate the profile from outside the file.
 
 **Before**
 
