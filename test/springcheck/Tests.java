@@ -1993,6 +1993,9 @@ public class Tests {
         String file = "src/main/java/WebConfig.java";
         finds("find allowed origin", rule, file, "registry.addMapping(\"/**\").allowedOrigins(\"*\");", 1);
         finds("find add allowed origin", rule, file, "config.addAllowedOrigin(\"*\");", 1);
+        finds("spaces", rule, file, "allowedOrigins( \"*\" )", 1);
+        finds("any origin after a URL", rule, file, "config.addAllowedOrigin(\"https://a.com\"); config.addAllowedOrigin(\"*\");", 1);
+        findsNothing("comment not at the start", rule, file, ".allowedOrigins(\"https://a.com\"); // not allowedOrigins(\"*\")");
         findsNothing("allowed origin with exact address", rule, file, "registry.addMapping(\"/**\").allowedOrigins(\"https://app.example.com\");");
         findsNothing("commented allowed origin", rule, file, "// .allowedOrigins(\"*\")");
         same("skips test java files", false, rule.checks("src/test/java/UserTest.java"));
