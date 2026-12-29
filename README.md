@@ -64,6 +64,7 @@ It is plain Java with no libraries, and it needs no API key. Your code is never 
 | [`readonly-write`](docs/rules.md#readonly-write) | A potential write method annotated with `@Transactional(readOnly = true)`, which may prevent changes from being flushed |
 | [`weak-bcrypt`](docs/rules.md#weak-bcrypt) | `new BCryptPasswordEncoder(...)` with a strength below 10 (excluding `-1`, which uses the default). |
 | [`insecure-random`](docs/rules.md#insecure-random) | `java.util.Random` used for a token, OTP or password, which can be guessed; use `SecureRandom` instead |
+| `cacheable-void` | `@Cacheable` on a `void` method, which has no result to cache, so Spring stores `null` and skips the method for the same arguments |
 | `tls-checks-off` | TLS certificate checks turned off with `InsecureTrustManagerFactory`, `NoopHostnameVerifier` or `TrustAllStrategy`, so anyone on the network can pretend to be the other server |
 | `format-in-log` | `String.format(...)` inside a log call, which formats the message by hand even when that log level is off; use the logger's `{}` placeholders instead |
 | `cached-thread-pool` | `Executors.newCachedThreadPool()` creates an unbounded thread pool; use a fixed thread pool or a `ThreadPoolTaskExecutor` with a maximum size |

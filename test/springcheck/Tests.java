@@ -69,6 +69,7 @@ public class Tests {
         openActuator();
         systemExit();
         privateCacheable();
+        cacheableVoid();
         weakHash();
         insecureRandom();
         tlsChecksOff();
@@ -570,6 +571,26 @@ public class Tests {
         same("skips test code", false, rule.checks("src/test/java/UserServiceTest.java"));
         same("checks service files", true, rule.checks(file));
     }
+
+    private static void cacheableVoid() {
+        Rule rule = new CacheableVoidRule();
+        String file = "src/main/java/UserService.java";
+        finds("cacheable on void", rule, file,
+                "@Cacheable(\"users\")\npublic void refresh(Long id) { }", 1);
+        finds("annotation between", rule, file,
+                "@Cacheable(\"users\")\n@Transactional\npublic void refresh(Long id) { }", 1);
+        finds("same line", rule, file,
+                "@Cacheable(\"users\") public void refresh(Long id) { }", 1);
+        findsNothing("cacheable returning a value", rule, file,
+                "@Cacheable(\"users\")\npublic User find(Long id) { return null; }");
+        findsNothing("cache evict on void", rule, file,
+                "@CacheEvict(\"users\")\npublic void remove(Long id) { }");
+        findsNothing("comment", rule, file,
+                "// @Cacheable(\"users\")\npublic void refresh(Long id) { }");
+        same("skips test code", false, rule.checks("src/test/java/UserServiceTest.java"));
+        same("checks service files", true, rule.checks(file));
+    }
+
         private static void openCors() {
         Rule rule = new OpenCorsRule();
         String file = "src/main/java/UserController.java";
