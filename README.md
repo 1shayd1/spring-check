@@ -23,7 +23,7 @@ It is plain Java with no libraries, and it needs no API key. Your code is never 
 | [`open-requests`](docs/rules.md#open-requests) | `.anyRequest().permitAll()` leaving unmatched endpoints open to everyone |
 | [`empty-catch`](docs/rules.md#empty-catch) | An empty catch block that silently ignores an exception |
 | `catch-throwable` | `catch (Throwable t)`, which also catches `OutOfMemoryError` and `StackOverflowError` |
-| `plain-text-passwords` | `NoOpPasswordEncoder`, which stores passwords in plain text instead of hashing them 
+| [`plain-text-passwords`](docs/rules.md#plain-text-passwords) | `NoOpPasswordEncoder`, which stores passwords in plain text instead of hashing them 
 | [`error-stacktrace`](docs/rules.md#error-stacktrace) | `server.error.include-stacktrace=always`, which sends stack traces to anyone who triggers an error |
 | [`print-stack-trace`](docs/rules.md#print-stack-trace) | `e.printStackTrace()`, which skips the logger so errors are easy to miss in production |
 | `eager-collection` | `fetch = FetchType.EAGER` on a `@OneToMany` or `@ManyToMany` collection, loaded on every read |
@@ -43,11 +43,11 @@ It is plain Java with no libraries, and it needs no API key. Your code is never 
 | `show-sql` | `spring.jpa.show-sql=true`, which prints SQL statements to the console |
 | `static-date-format` | A `static` `SimpleDateFormat` or `DateFormat` field, which is not thread-safe; use `DateTimeFormatter` instead |
 | `thread-sleep` | Detects blocking Thread.sleep and TimeUnit.sleep calls in application code while excluding test files and comments. |
-| `permit-all-paths` | `.requestMatchers("/**").permitAll()` or `.antMatchers("/**").permitAll()`, which lets everyone reach every endpoint without logging in |
-| `open-actuator` | `management.endpoints.web.exposure.include=*`, which exposes every Actuator web endpoint and can reveal internal application information |
+| [`permit-all-paths`](docs/rules.md#permit-all-paths) | `.requestMatchers("/**").permitAll()` or `.antMatchers("/**").permitAll()`, which lets everyone reach every endpoint without logging in |
+| [`open-actuator`](docs/rules.md#open-actuator) | `management.endpoints.web.exposure.include=*`, which exposes every Actuator web endpoint and can reveal internal application information |
 | `system-exit` | `System.exit(...)` in application code, which stops the whole JVM and skips Spring's shutdown hooks |
 | `private-cacheable` | `@Cacheable`, `@CachePut` or `@CacheEvict` on a `private` method, which Spring's cache proxy silently ignores |
-| `weak-hash` | `MessageDigest.getInstance` with `MD5` or `SHA-1`, which are broken hash algorithms; use `SHA-256` or stronger |
+| [`weak-hash`](docs/rules.md#weak-hash) | `MessageDigest.getInstance` with `MD5` or `SHA-1`, which are broken hash algorithms; use `SHA-256` or stronger |
 | `error-message` | `server.error.include-message=always`, which sends exception messages to every client |
 | `static-value` | `@Value` on a `static` field, which Spring does not inject so it stays `null` or `0` |
 | `unlimited-upload` | `spring.servlet.multipart.max-file-size=-1` or `max-request-size=-1`, which lets anyone upload a file of any size |

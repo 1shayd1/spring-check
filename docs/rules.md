@@ -1139,3 +1139,76 @@ private static final String URL = "https://api.partner.io/v1";
 
 restTemplate.getForObject("https://payments.example.com/api", String.class);
 ```
+
+## plain-text-passwords
+
+`NoOpPasswordEncoder` stores passwords in plain text, so anyone who reads the database learns every password. Hash passwords with `BCryptPasswordEncoder` instead.
+
+**Before**
+
+```java
+@Bean
+PasswordEncoder passwordEncoder() {
+    return NoOpPasswordEncoder.getInstance();
+}
+```
+
+**After**
+
+```java
+@Bean
+PasswordEncoder passwordEncoder() {
+    return new BCryptPasswordEncoder();
+}
+```
+
+## permit-all-paths
+
+`permitAll()` on `/**` lets everyone reach every endpoint without logging in. Require authentication, or narrow the pattern to the paths that are public.
+
+**Before**
+
+```java
+http.authorizeHttpRequests(auth -> auth
+        .requestMatchers("/**").permitAll());
+```
+
+**After**
+
+```java
+http.authorizeHttpRequests(auth -> auth
+        .requestMatchers("/login", "/public/**").permitAll()
+        .anyRequest().authenticated());
+```
+
+## open-actuator
+
+Exposing every Actuator web endpoint can reveal internal application information. List only the endpoints you need, such as `health,info`.
+
+**Before**
+
+```properties
+management.endpoints.web.exposure.include=*
+```
+
+**After**
+
+```properties
+management.endpoints.web.exposure.include=health,info
+```
+
+## weak-hash
+
+MD5 and SHA-1 are broken hash algorithms, so a hash made with them can be reversed or forged. Use SHA-256 or stronger, or BCrypt/Argon2 for passwords.
+
+**Before**
+
+```java
+MessageDigest digest = MessageDigest.getInstance("MD5");
+```
+
+**After**
+
+```java
+MessageDigest digest = MessageDigest.getInstance("SHA-256");
+```
