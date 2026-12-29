@@ -28,6 +28,7 @@ public class Rules {
                 new ObjectMapperInMethodRule(),
                 new OpenInViewRule(),
                 new CircularReferencesRule(),
+                new BeanOverridingRule(),
                 new DatabaseWithoutSslRule(),
                 new DebugLoggingRule(),
                 new DataOnEntityRule(),

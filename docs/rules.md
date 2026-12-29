@@ -850,6 +850,28 @@ public class CustomerOrder {
 Choose any custom equality or string representation deliberately for the
 entity's identity and lifecycle; avoid traversing lazy associations.
 
+## bean-overriding
+
+When two beans have the same name, enabling bean definition overriding
+lets one definition silently replace the other. This can hide a configuration
+mistake. Remove the duplicate definition or give the beans distinct names.
+
+**Before**
+
+```properties
+spring.main.allow-bean-definition-overriding=true
+```
+
+**After**
+
+```properties
+spring.main.allow-bean-definition-overriding=false
+```
+
+You can also remove the setting because Spring Boot disables overriding
+by default. The rule checks single-line settings in `application*.properties`
+and `bootstrap*.properties` outside `src/test/`.
+
 ## debug-logging
 
 Setting the root logger to `DEBUG` or `TRACE` increases logging verbosity

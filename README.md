@@ -36,6 +36,7 @@ It is plain Java with no libraries, and it needs no API key. Your code is never 
 | [`actuator-show-values`](docs/rules.md#actuator-show-values) | Actuator `env` or `configprops` set to show the values of secrets to everyone |
 | [`open-in-view`](docs/rules.md#open-in-view) | `spring.jpa.open-in-view=true`, which keeps a database connection open for the whole web request |
 | `circular-references` | `spring.main.allow-circular-references=true`, which can hide bean dependency cycles; checks single-line properties and ordinary unquoted nested/dotted YAML keys, not a full YAML parser |
+| [`bean-overriding`](docs/rules.md#bean-overriding) | `spring.main.allow-bean-definition-overriding=true` in `.properties` files, which can hide duplicate bean names |
 | [`database-without-ssl`](docs/rules.md#database-without-ssl) | A database URL with SSL turned off (`ssl=false` or `sslmode=disable`), so traffic to the database is not encrypted |
 | `debug-logging` | `logging.level.root=DEBUG` or `TRACE`, which floods the logs in production |
 | `data-on-entity` | Lombok `@Data` on an `@Entity`, so equals, hashCode and toString use every field and can load lazy collections or loop forever |
