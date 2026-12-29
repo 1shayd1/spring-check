@@ -87,6 +87,7 @@ public class Tests {
         readOnlyWrite();
         weakBcrypt();
         enableWebMvc();
+        formatInLog();
         plainHttpUrl();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) {
@@ -481,6 +482,18 @@ public class Tests {
         findsNothing("text in a string with escaped quotes", rule, file, "String a = \"\\\"System.out.println(a)\\\"\";");
         findsNothing("other class", rule, file, "FileSystem.out.println(a);");
         findsNothing("logger", rule, file, "log.info(\"saved\");");
+    }
+
+    private static void formatInLog() {
+        Rule rule = new FormatInLogRule();
+        String file = "src/main/java/UserService.java";
+        finds("log info with String.format", rule, file, "log.info(String.format(\"Order %s saved\", id));", 1);
+        finds("logger debug with String.format", rule, file, "logger.debug(String.format(\"took %d ms\", ms));", 1);
+        findsNothing("placeholder log", rule, file, "log.info(\"Order {} saved\", id);");
+        findsNothing("standalone String.format", rule, file, "String text = String.format(\"Order %s saved\", id);");
+        findsNothing("commented log", rule, file, "// log.info(String.format(\"Order %s saved\", id));");
+        findsNothing("text in a string", rule, file, "String a = \"log.info(String.format(...))\";");
+        same("skips test code", false, rule.checks("src/test/java/UserServiceTest.java"));
     }
 
     private static void enableWebMvc() {
