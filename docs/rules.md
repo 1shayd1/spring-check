@@ -1083,3 +1083,23 @@ String otp = String.valueOf(new Random().nextInt(999999));
 ```java
 String otp = String.valueOf(new SecureRandom().nextInt(999999));
 ```
+
+## plain-http-url
+
+`http://` URLs to external hosts send requests and responses without encryption, which can expose sensitive information to interception. Use `https://` instead.
+
+**Before**
+
+```java
+private static final String URL = "http://api.partner.io/v1";
+
+restTemplate.getForObject("http://payments.example.com/api", String.class);
+```
+
+**After**
+
+```java
+private static final String URL = "https://api.partner.io/v1";
+
+restTemplate.getForObject("https://payments.example.com/api", String.class);
+```

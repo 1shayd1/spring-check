@@ -57,6 +57,7 @@ public class Rules {
                 new ReadOnlyWriteRule(),
                 new WeakBcryptRule(),
                 new TlsChecksOffRule(),
-                new InsecureRandomRule());
+                new InsecureRandomRule(),
+                new PlainHttpUrlRule());
     }
 }
