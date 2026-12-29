@@ -54,6 +54,7 @@ public class Rules {
                 new OptionalFieldRule(),
                 new FinalTransactionalRule(),
                 new ReadOnlyWriteRule(),
+                new WeakBcryptRule(),
                 new TlsChecksOffRule(),
                 new InsecureRandomRule());
     }

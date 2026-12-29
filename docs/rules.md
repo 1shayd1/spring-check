@@ -737,6 +737,23 @@ This rule detects methods whose names start with `save`, `update`,
 The rule checks method names, not the actual database operations
 inside the method.
 
+## weak-bcrypt
+
+A BCrypt strength below 10 makes stolen password hashes faster to guess.
+
+Before:
+
+```java
+new BCryptPasswordEncoder(4);
+```
+
+After:
+
+```java
+new BCryptPasswordEncoder();
+```
+
+Use the default constructor (strength 10) or pass a strength of 10 or higher. `-1` also means "use the default" and is not reported.
 ## catch-throwable
 
 Catching `Throwable` also catches serious JVM errors such as
