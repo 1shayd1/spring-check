@@ -45,6 +45,7 @@ public class Rules {
                 new SecretInLogRule(),
                 new OpenCorsRule(),
                 new AutowiredStaticRule(),
+                new HeadersDisabledRule(),
                 new SwaggerInProdRule(),
                 new ProfileInProfileFileRule(),
                 new OptionalPrimitiveParamRule(),

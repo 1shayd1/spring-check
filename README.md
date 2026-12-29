@@ -52,6 +52,7 @@ It is plain Java with no libraries, and it needs no API key. Your code is never 
 | `unlimited-upload` | `spring.servlet.multipart.max-file-size=-1` or `max-request-size=-1`, which lets anyone upload a file of any size |
 | `secret-in-log` | A password, secret or token variable passed to a log call, so the value ends up in log files |
 | `autowired-static` | `@Autowired` on a `static` field, which Spring does not inject |
+| [`headers-disabled`](docs/rules.md#headers-disabled) | `http.headers().disable()` or `http.headers(headers -> headers.disable())`, which turns off Spring Security's default security headers such as `X-Frame-Options` and `X-Content-Type-Options` |
 | [`swagger-in-prod`](docs/rules.md#swagger-in-prod) | `springdoc.swagger-ui.enabled=true` in `application-prod.properties`, which lets anyone list and try every endpoint |
 | `profile-in-profile-file` | `spring.profiles.active` in a profile-specific configuration file, which prevents Spring Boot from starting |
 | [`optional-primitive-param`](docs/rules.md#optional-primitive-param) | `@RequestParam(required = false)` on a primitive type, which fails when the parameter is missing |

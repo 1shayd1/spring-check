@@ -75,6 +75,7 @@ public class Tests {
         unlimitedUpload();
         secretInLog();
         autowiredStatic();
+        headersDisabled();
         missingFolder();
         optionalPrimitiveParam();
         healthDetails();
@@ -1636,6 +1637,25 @@ public class Tests {
         same("skips test java files", false, rule.checks("src/test/java/LoginServiceTest.java"));
         same("checks service files", true, rule.checks(file));
     }
+  
+    private static void headersDisabled() {
+        Rule rule = new HeadersDisabledRule();
+        String file = "src/main/java/SecurityConfig.java";
+        same("headers disabled rule name", "headers-disabled", rule.name());
+        finds("headers disabled chained", rule, file, "http.headers().disable();", 1);
+        finds("headers disabled lambda", rule, file, "http.headers(headers -> headers.disable());", 1);
+        finds("headers disabled method reference", rule, file, "http.headers(AbstractHttpConfigurer::disable);", 1);
+        findsNothing("headers frame options configured", rule, file,
+                "http.headers(headers -> headers.frameOptions(frame -> frame.sameOrigin()));");
+        findsNothing("frame options disabled lambda", rule, file,
+                "http.headers(headers -> headers.frameOptions(frame -> frame.disable()));");
+        findsNothing("frame options disabled chained", rule, file,
+                "http.headers().frameOptions().disable();");
+        findsNothing("commented out", rule, file, "// http.headers().disable();");
+        findsNothing("in a string", rule, file, "String s = \"http.headers().disable();\";");
+        same("checks production java", true, rule.checks(file));
+        same("skips test files", false, rule.checks("src/test/java/SecurityConfigTest.java"));
+       }
     private static void csrfDisabled() {
         Rule rule = new CsrfDisabledRule();
         String file = "src/main/java/SecurityConfig.java";

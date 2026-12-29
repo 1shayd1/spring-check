@@ -539,6 +539,29 @@ private User findUser(long id) { ... }
 public User findUser(long id) { ... }
 ```
 
+## headers-disabled
+
+Turns off Spring Security's default security
+headers, removing protections such as
+`X-Frame-Options` (clickjacking) and
+`X-Content-Type-Options`.
+
+**Before**
+
+```java
+http.headers().disable();
+```
+
+```java
+http.headers(headers -> headers.disable());
+```
+
+**After**
+
+```java
+http.headers(headers -> headers.frameOptions(frame -> frame.sameOrigin()));
+```
+
 ## swagger-in-prod
 
 Swagger UI lists every endpoint and lets anyone try them. It is useful in development but should be off in a production profile.
