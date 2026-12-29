@@ -1124,6 +1124,8 @@ Removing the setting also works, because `true` is the default.
 
 `http://` URLs to external hosts send requests and responses without encryption, which can expose sensitive information to interception. Use `https://` instead.
 
+Only a string that starts with the URL is reported. Names of XML features, namespaces and schemas, and the `example` of an API docs annotation, are not, because nothing is requested from them.
+
 **Before**
 
 ```java
