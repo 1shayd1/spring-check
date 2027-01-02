@@ -45,6 +45,7 @@ public class Rules {
                 new UnlimitedUploadRule(),
                 new SecretInLogRule(),
                 new OpenCorsRule(),
+                new CorsAnyOriginRule(),
                 new AutowiredStaticRule(),
                 new HeadersDisabledRule(),
                 new SwaggerInProdRule(),
@@ -65,6 +66,6 @@ public class Rules {
                 new CachedThreadPoolRule(),
                 new QueryWithoutModifyingRule(),
                 new PlainHttpUrlRule(),
-                new CorsAnyOriginRule());
+                new JacksonDefaultTypingRule());
     }
 }

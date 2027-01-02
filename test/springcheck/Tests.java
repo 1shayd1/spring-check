@@ -55,6 +55,7 @@ public class Tests {
         actuatorShowValues();
         eagerCollection();
         openCors();
+        corsAnyOrigin();
         objectMapperInMethod();
         openInView();
         circularReferences();
@@ -92,7 +93,7 @@ public class Tests {
         enableWebMvc();
         formatInLog();
         plainHttpUrl();
-        corsAnyOrigin();
+        jacksonDefaultTyping();
         System.out.println(passed + " passed, " + failed + " failed");
         if (failed > 0) {
             System.exit(1);
@@ -470,6 +471,23 @@ public class Tests {
         same("checks controller files", true, rule.checks(file));
     }
 
+    private static void jacksonDefaultTyping() {
+        Rule rule = new JacksonDefaultTypingRule();
+        String file = "src/main/java/JsonConfig.java";
+        finds("enable default typing", rule, file, "mapper.enableDefaultTyping();", 1);
+        finds("enable with typing kind", rule, file,
+                "mapper.enableDefaultTyping(ObjectMapper.DefaultTyping.NON_FINAL);", 1);
+        finds("activate with laissez faire", rule, file,
+                "mapper.activateDefaultTyping(LaissezFaireSubTypeValidator.instance);", 1);
+        findsNothing("activate with basic validator", rule, file,
+                "mapper.activateDefaultTyping(BasicPolymorphicTypeValidator.builder().allowIfSubType(\"com.app.\").build());");
+        findsNothing("comment", rule, file, "// mapper.enableDefaultTyping();");
+        findsNothing("text in a string", rule, file,
+                "String a = \"mapper.enableDefaultTyping()\";");
+        same("skips test code", false, rule.checks("src/test/java/JsonConfigTest.java"));
+        same("checks java files", true, rule.checks(file));
+    }
+
     private static void systemOut() {
         Rule rule = new SystemOutRule();
         String file = "src/main/java/UserService.java";
@@ -592,6 +610,20 @@ public class Tests {
                 "// @Cacheable(\"users\")\npublic void refresh(Long id) { }");
         same("skips test code", false, rule.checks("src/test/java/UserServiceTest.java"));
         same("checks service files", true, rule.checks(file));
+    }
+
+    private static void corsAnyOrigin() {
+        Rule rule = new CorsAnyOriginRule();
+        String file = "src/main/java/WebConfig.java";
+        finds("find allowed origin", rule, file, "registry.addMapping(\"/**\").allowedOrigins(\"*\");", 1);
+        finds("find add allowed origin", rule, file, "config.addAllowedOrigin(\"*\");", 1);
+        finds("spaces", rule, file, "allowedOrigins( \"*\" )", 1);
+        finds("any origin after a URL", rule, file, "config.addAllowedOrigin(\"https://a.com\"); config.addAllowedOrigin(\"*\");", 1);
+        findsNothing("comment not at the start", rule, file, ".allowedOrigins(\"https://a.com\"); // not allowedOrigins(\"*\")");
+        findsNothing("allowed origin with exact address", rule, file, "registry.addMapping(\"/**\").allowedOrigins(\"https://app.example.com\");");
+        findsNothing("commented allowed origin", rule, file, "// .allowedOrigins(\"*\")");
+        same("skips test java files", false, rule.checks("src/test/java/UserTest.java"));
+        same("checks main java files", true, rule.checks(file));
     }
 
         private static void openCors() {
@@ -1988,17 +2020,4 @@ public class Tests {
         same("skips test files", false, rule.checks("src/test/java/SecurityConfigTest.java"));
     }
 
-    private static void corsAnyOrigin() {
-        Rule rule = new CorsAnyOriginRule();
-        String file = "src/main/java/WebConfig.java";
-        finds("find allowed origin", rule, file, "registry.addMapping(\"/**\").allowedOrigins(\"*\");", 1);
-        finds("find add allowed origin", rule, file, "config.addAllowedOrigin(\"*\");", 1);
-        finds("spaces", rule, file, "allowedOrigins( \"*\" )", 1);
-        finds("any origin after a URL", rule, file, "config.addAllowedOrigin(\"https://a.com\"); config.addAllowedOrigin(\"*\");", 1);
-        findsNothing("comment not at the start", rule, file, ".allowedOrigins(\"https://a.com\"); // not allowedOrigins(\"*\")");
-        findsNothing("allowed origin with exact address", rule, file, "registry.addMapping(\"/**\").allowedOrigins(\"https://app.example.com\");");
-        findsNothing("commented allowed origin", rule, file, "// .allowedOrigins(\"*\")");
-        same("skips test java files", false, rule.checks("src/test/java/UserTest.java"));
-        same("checks main java files", true, rule.checks(file));
-    }
 }
